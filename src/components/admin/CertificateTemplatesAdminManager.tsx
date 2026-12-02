@@ -19,6 +19,13 @@ import {
 } from '../../services/certificateTemplateService';
 import { getAllCourses } from '../../services/programmingCoursesService';
 import { YaraAccreditedCertificateCanvas } from '../lms/YaraAccreditedCertificateCanvas';
+import {
+  YaraMasterCertificateCanvas,
+  YaraCertificateEditorPanel,
+  MasterCertificateData,
+  generateSystemCertificateNumber,
+  buildSystemVerificationUrl
+} from '../certificates/YaraMasterCertificateCanvas';
 
 export type { CertificateTemplate };
 
@@ -530,7 +537,7 @@ export default function CertificateTemplatesAdminManager() {
       </AnimatePresence>
 
       {/* ───────────────────────────────────────────────────────────── */}
-      {/* 2. Edit Template Modal */}
+      {/* 2. Edit Template Modal — Full Live Master Certificate Editor */}
       {/* ───────────────────────────────────────────────────────────── */}
       <AnimatePresence>
         {isEditing && editForm && (
@@ -538,225 +545,131 @@ export default function CertificateTemplatesAdminManager() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-3xl p-6 md:p-8 max-w-3xl w-full shadow-2xl space-y-6 my-8 max-h-[90vh] overflow-y-auto"
+              className="bg-slate-100 rounded-3xl p-5 md:p-7 max-w-6xl w-full shadow-2xl space-y-5 my-6 max-h-[94vh] overflow-y-auto"
             >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
                 <div>
-                  <span className="text-xs font-black uppercase text-[#0b4ea2]">{editForm.section}</span>
-                  <h3 className="text-xl font-black text-slate-900">Edit {editForm.name}</h3>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#0b4ea2]">{editForm.section}</span>
+                  <h3 className="text-xl font-black text-slate-900">Edit Template: {editForm.name}</h3>
                 </div>
                 <button
                   onClick={cancelEdit}
-                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                  className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-200 rounded-xl transition cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Certificate Title Name</label>
-                  <input
-                    type="text"
-                    value={editForm.name}
-                    onChange={e => setField('name', e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Subtitle / Heading</label>
-                  <input
-                    type="text"
-                    value={editForm.subtitle}
-                    onChange={e => setField('subtitle', e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Completion Citation / Body Text</label>
-                  <textarea
-                    rows={3}
-                    value={editForm.completion_text}
-                    onChange={e => setField('completion_text', e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-600"
-                  />
-                </div>
-
-                {/* Seal & Background Pattern */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Seal Style</label>
-                    <select
-                      value={editForm.seal_type || 'gold_embossed'}
-                      onChange={e => setField('seal_type', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
-                    >
-                      <option value="gold_embossed">Gold Embossed Official</option>
-                      <option value="royal_navy">Royal Navy Accredited</option>
-                      <option value="emerald_verified">Emerald Verified</option>
-                      <option value="gold_ribbon">Gold Ribbon Medal</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Background Pattern</label>
-                    <select
-                      value={editForm.bg_pattern || 'guilloche'}
-                      onChange={e => setField('bg_pattern', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
-                    >
-                      <option value="guilloche">Guilloche Bank-Note Waves</option>
-                      <option value="circuit">Robotics Circuit Traces</option>
-                      <option value="crest_waves">Royal Luxury Arcs</option>
-                      <option value="minimal">Minimal Platinum Pinstripe</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Watermark Text</label>
-                    <input
-                      type="text"
-                      value={editForm.watermark_text || 'YARA'}
-                      onChange={e => setField('watermark_text', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
-                    />
-                  </div>
-                </div>
-
-                {/* Partner Training Support */}
-                <div className="p-4 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="edit_partner_check"
-                      checked={Boolean(editForm.has_partner)}
-                      onChange={e => setField('has_partner', e.target.checked)}
-                      className="w-4 h-4 text-amber-500 rounded"
-                    />
-                    <label htmlFor="edit_partner_check" className="text-xs font-bold text-amber-900 cursor-pointer">
-                      Training Has Partner Organization (Add Partner Logo & Signatory)
-                    </label>
-                  </div>
-
-                  {editForm.has_partner && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase">Partner Name</label>
-                        <input
-                          type="text"
-                          value={editForm.partner_name || ''}
-                          onChange={e => setField('partner_name', e.target.value)}
-                          placeholder="e.g. Ministry of ICT / IEEE"
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase">Partner Logo URL</label>
-                        <input
-                          type="text"
-                          value={editForm.partner_logo_url || ''}
-                          onChange={e => setField('partner_logo_url', e.target.value)}
-                          placeholder="https://.../partner.png"
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase">Partner Signatory Name</label>
-                        <input
-                          type="text"
-                          value={editForm.signatory_partner_name || ''}
-                          onChange={e => setField('signatory_partner_name', e.target.value)}
-                          placeholder="e.g. Director T. Mavetera"
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 uppercase">Partner Signatory Title</label>
-                        <input
-                          type="text"
-                          value={editForm.signatory_partner_title || ''}
-                          onChange={e => setField('signatory_partner_title', e.target.value)}
-                          placeholder="e.g. Patron & Director"
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Signatory 1 Name</label>
-                    <input
-                      type="text"
-                      value={editForm.signatory_1_name}
-                      onChange={e => setField('signatory_1_name', e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-medium text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Signatory 1 Title</label>
-                    <input
-                      type="text"
-                      value={editForm.signatory_1_title}
-                      onChange={e => setField('signatory_1_title', e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-medium text-slate-900"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Signatory 2 Name</label>
-                    <input
-                      type="text"
-                      value={editForm.signatory_2_name}
-                      onChange={e => setField('signatory_2_name', e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-medium text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Signatory 2 Title</label>
-                    <input
-                      type="text"
-                      value={editForm.signatory_2_title}
-                      onChange={e => setField('signatory_2_title', e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-sm font-medium text-slate-900"
-                    />
-                  </div>
-                </div>
+              {/* Live Master Certificate Preview */}
+              <div className="bg-slate-900 p-3 sm:p-4 rounded-2xl border border-slate-800 overflow-x-auto">
+                <YaraMasterCertificateCanvas
+                  data={{
+                    certificateNumber: generateSystemCertificateNumber(editForm.badge_text || 'CERT'),
+                    categoryPrefix: editForm.badge_text || 'CERT',
+                    organizationName: editForm.organization_name || 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+                    mottoText: editForm.motto_text || 'INNOVATE  •  EDUCATE  •  EMPOWER',
+                    logoUrl: editForm.logo_url || ASSETS.LOGO,
+                    certificateTitle: editForm.certificate_title || 'CERTIFICATE OF COMPLETION',
+                    certificateSubtitle: editForm.subtitle || editForm.name,
+                    awardedToLabel: editForm.recipient_label || 'AWARDED TO',
+                    recipientName: 'Rukarwa Kiriana',
+                    representingLabel: editForm.representing_label || 'Representing:',
+                    institutionName: editForm.default_institution || 'Chiedza Norton Primary School',
+                    regionText: editForm.default_region || 'Mashonaland West Province',
+                    distinctionBadge: editForm.distinction_badge || editForm.name,
+                    signerName: editForm.signatory_1_name || 'Mr. S.O. Manongwa',
+                    signerTitle: editForm.signatory_1_title || 'Founder & Lead Instructor',
+                    signerOrg: editForm.signatory_1_org || 'Young Africans Robotics Association (YARA)',
+                    signatureUrl: editForm.signatory_1_signature_url || ASSETS.SIGNATURE_MANONGWA,
+                    issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+                    verifyHeading: editForm.verify_heading || 'VERIFY',
+                    verifySubtext: editForm.verify_subtext || 'Scan the QR Code or visit',
+                    verifyDisplayUrl: editForm.verify_display_url || 'yara.org/verify',
+                    hasPartner: editForm.has_partner,
+                    partnerName: editForm.partner_name,
+                    partnerLogoUrl: editForm.partner_logo_url
+                  }}
+                />
               </div>
 
-              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+              {/* Full Live Editor Panel for All Certificate Elements */}
+              <YaraCertificateEditorPanel
+                value={{
+                  certificateNumber: generateSystemCertificateNumber(editForm.badge_text || 'CERT'),
+                  categoryPrefix: editForm.badge_text || 'CERT',
+                  organizationName: editForm.organization_name || 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+                  mottoText: editForm.motto_text || 'INNOVATE  •  EDUCATE  •  EMPOWER',
+                  logoUrl: editForm.logo_url || ASSETS.LOGO,
+                  certificateTitle: editForm.certificate_title || 'CERTIFICATE OF COMPLETION',
+                  certificateSubtitle: editForm.subtitle || editForm.name,
+                  awardedToLabel: editForm.recipient_label || 'AWARDED TO',
+                  recipientName: 'Rukarwa Kiriana',
+                  representingLabel: editForm.representing_label || 'Representing:',
+                  institutionName: editForm.default_institution || 'Chiedza Norton Primary School',
+                  regionText: editForm.default_region || 'Mashonaland West Province',
+                  distinctionBadge: editForm.distinction_badge || editForm.name,
+                  signerName: editForm.signatory_1_name || 'Mr. S.O. Manongwa',
+                  signerTitle: editForm.signatory_1_title || 'Founder & Lead Instructor',
+                  signerOrg: editForm.signatory_1_org || 'Young Africans Robotics Association (YARA)',
+                  signatureUrl: editForm.signatory_1_signature_url || ASSETS.SIGNATURE_MANONGWA,
+                  issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+                  verifyHeading: editForm.verify_heading || 'VERIFY',
+                  verifySubtext: editForm.verify_subtext || 'Scan the QR Code or visit',
+                  verifyDisplayUrl: editForm.verify_display_url || 'yara.org/verify'
+                }}
+                onChange={(updated: MasterCertificateData) => {
+                  setEditForm({
+                    ...editForm,
+                    organization_name: updated.organizationName,
+                    motto_text: updated.mottoText,
+                    logo_url: updated.logoUrl,
+                    certificate_title: updated.certificateTitle,
+                    subtitle: updated.certificateSubtitle || editForm.subtitle,
+                    recipient_label: updated.awardedToLabel || editForm.recipient_label,
+                    representing_label: updated.representingLabel,
+                    default_institution: updated.institutionName,
+                    default_region: updated.regionText,
+                    distinction_badge: updated.distinctionBadge,
+                    signatory_1_name: updated.signerName || editForm.signatory_1_name,
+                    signatory_1_title: updated.signerTitle || editForm.signatory_1_title,
+                    signatory_1_org: updated.signerOrg,
+                    signatory_1_signature_url: updated.signatureUrl,
+                    verify_heading: updated.verifyHeading,
+                    verify_subtext: updated.verifySubtext,
+                    verify_display_url: updated.verifyDisplayUrl
+                  });
+                }}
+                onSave={saveEdit}
+                onClose={cancelEdit}
+              />
+
+              <div className="flex items-center justify-between border-t border-slate-200 pt-3">
                 <button
                   type="button"
                   onClick={() => handleDeleteTemplate(editForm.id, editForm.name)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50 transition cursor-pointer"
                 >
                   Delete Template
                 </button>
-
                 <div className="flex items-center space-x-3">
                   <button
                     onClick={cancelEdit}
-                    className="px-5 py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100 transition"
+                    className="px-5 py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-200 transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={saveEdit}
-                    className="px-6 py-2.5 rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white shadow-lg transition flex items-center space-x-2"
+                    className="px-6 py-2.5 rounded-xl font-bold text-xs bg-slate-900 hover:bg-slate-800 text-white shadow-lg transition flex items-center space-x-2 cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
-                    <span>Save Changes</span>
+                    <span>Save Template System-Wide</span>
                   </button>
                 </div>
               </div>
@@ -779,49 +692,46 @@ export default function CertificateTemplatesAdminManager() {
             <div className="max-w-5xl w-full bg-slate-900 rounded-3xl p-6 sm:p-8 relative shadow-2xl border border-slate-800">
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
                 <div>
-                  <span className="text-[10px] font-black uppercase text-amber-400">Live WYSIWYG Preview</span>
+                  <span className="text-[10px] font-black uppercase text-amber-400">Live WYSIWYG Preview (System-Generated ID &amp; QR)</span>
                   <h3 className="text-lg font-bold text-white">{previewTemplate.name}</h3>
                 </div>
                 <button
                   onClick={() => setPreviewId(null)}
-                  className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800 hover:bg-slate-700 transition"
+                  className="p-2 text-slate-400 hover:text-white rounded-xl bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              {/* Render High-Definition Canvas */}
+              {/* Render Master Gold & Navy Certificate Canvas */}
               <div className="flex justify-center overflow-x-auto p-1 bg-slate-950 rounded-2xl border border-slate-800">
-                <YaraAccreditedCertificateCanvas
+                <YaraMasterCertificateCanvas
                   data={{
-                    certificateNumber: 'GLA-YARA-2026-DEMO99',
-                    studentName: 'Simbarashe Obvious Manongwa',
-                    courseTitle: previewTemplate.name,
-                    certificateType: previewTemplate.id.includes('coding') ? 'programming' : previewTemplate.id.includes('educator') ? 'educator' : 'robotics',
-                    roboticsLevel: 2,
-                    issueDate: new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }),
-                    verificationUrl: 'https://yara.org/verify-certificate?id=GLA-YARA-2026-DEMO99',
-                    directorName: previewTemplate.signatory_1_name,
-                    directorTitle: previewTemplate.signatory_1_title,
-                    organizationName: 'YARA Learning Academy',
-                    coSignerName: previewTemplate.signatory_2_name,
-                    coSignerTitle: previewTemplate.signatory_2_title,
-                    citationText: previewTemplate.completion_text,
+                    certificateNumber: generateSystemCertificateNumber(previewTemplate.badge_text || 'CERT'),
+                    verificationUrl: buildSystemVerificationUrl(generateSystemCertificateNumber(previewTemplate.badge_text || 'CERT')),
+                    categoryPrefix: previewTemplate.badge_text || 'CERT',
+                    organizationName: previewTemplate.organization_name || 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+                    mottoText: previewTemplate.motto_text || 'INNOVATE  •  EDUCATE  •  EMPOWER',
                     logoUrl: previewTemplate.logo_url || ASSETS.LOGO,
-                    sealEnabled: previewTemplate.seal_enabled !== false,
-                    sealType: previewTemplate.seal_type || 'gold_embossed',
-                    sealLabel: previewTemplate.seal_label || '★ VERIFIED ★ CERTIFICATE',
-                    sealEmblemText: previewTemplate.seal_emblem_text || 'Y',
-                    bgPattern: previewTemplate.bg_pattern || 'guilloche',
-                    watermarkEnabled: previewTemplate.watermark_enabled !== false,
-                    watermarkText: previewTemplate.watermark_text || 'YARA',
-                    watermarkOpacity: previewTemplate.watermark_opacity ?? 0.06,
+                    certificateTitle: previewTemplate.certificate_title || 'CERTIFICATE OF COMPLETION',
+                    certificateSubtitle: previewTemplate.subtitle || previewTemplate.name,
+                    awardedToLabel: previewTemplate.recipient_label || 'AWARDED TO',
+                    recipientName: 'Rukarwa Kiriana',
+                    representingLabel: previewTemplate.representing_label || 'Representing:',
+                    institutionName: previewTemplate.default_institution || 'Chiedza Norton Primary School',
+                    regionText: previewTemplate.default_region || 'Mashonaland West Province',
+                    distinctionBadge: previewTemplate.distinction_badge || previewTemplate.name,
+                    signerName: previewTemplate.signatory_1_name || 'Mr. S.O. Manongwa',
+                    signerTitle: previewTemplate.signatory_1_title || 'Founder & Lead Instructor',
+                    signerOrg: previewTemplate.signatory_1_org || 'Young Africans Robotics Association (YARA)',
+                    signatureUrl: previewTemplate.signatory_1_signature_url || ASSETS.SIGNATURE_MANONGWA,
+                    issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+                    verifyHeading: previewTemplate.verify_heading || 'VERIFY',
+                    verifySubtext: previewTemplate.verify_subtext || 'Scan the QR Code or visit',
+                    verifyDisplayUrl: previewTemplate.verify_display_url || 'yara.org/verify',
                     hasPartner: previewTemplate.has_partner,
                     partnerName: previewTemplate.partner_name,
-                    partnerLogoUrl: previewTemplate.partner_logo_url,
-                    partnerBadgeLabel: previewTemplate.partner_badge_label,
-                    partnerSignerName: previewTemplate.signatory_partner_name,
-                    partnerSignerTitle: previewTemplate.signatory_partner_title
+                    partnerLogoUrl: previewTemplate.partner_logo_url
                   }}
                 />
               </div>

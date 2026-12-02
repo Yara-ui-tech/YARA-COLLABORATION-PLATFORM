@@ -44,6 +44,12 @@ import {
   CertificateType, 
   RoboticsLevel 
 } from './YaraAccreditedCertificateCanvas';
+import {
+  YaraCertificateEditorPanel,
+  MasterCertificateData,
+  generateSystemCertificateNumber,
+  buildSystemVerificationUrl
+} from '../certificates/YaraMasterCertificateCanvas';
 
 interface Props {
   isOpen: boolean;
@@ -89,9 +95,23 @@ export const GreatLearningCertificateModal: React.FC<Props> = ({
     courseTitle: '',
     certificateType: 'robotics' as CertificateType,
     roboticsLevel: 1 as RoboticsLevel,
-    directorName: 'Harish Subramanian',
-    directorTitle: 'Academic Director, YARA Learning Academy',
-    organizationName: 'YARA Learning Academy',
+    directorName: 'Mr. S.O. Manongwa',
+    directorTitle: 'Founder & Lead Instructor',
+    signerOrg: 'Young Africans Robotics Association (YARA)',
+    organizationName: 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+    mottoText: 'INNOVATE  •  EDUCATE  •  EMPOWER',
+    certificateTitle: 'CERTIFICATE OF COMPLETION',
+    certificateSubtitle: '',
+    awardedToLabel: 'AWARDED TO',
+    representingLabel: 'Representing:',
+    institutionName: '',
+    regionText: '',
+    distinctionBadge: '',
+    verifyHeading: 'VERIFY',
+    verifySubtext: 'Scan the QR Code or visit',
+    verifyDisplayUrl: 'yara.org/verify',
+    logoUrl: ASSETS.LOGO,
+    signatureUrl: ASSETS.SIGNATURE_MANONGWA,
     directorateSubtitle: 'Academy Directorate of Robotics, Software Engineering & STEM Innovation',
     grade: 'Distinction with Honors',
     score: 92,
@@ -703,17 +723,17 @@ export const GreatLearningCertificateModal: React.FC<Props> = ({
                     />
                   </div>
 
-                  {/* Credential Number */}
+                  {/* Credential Number (System-Generated Read-Only) */}
                   <div className="space-y-1">
-                    <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-                      Credential ID
+                    <label className="text-[11px] font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      <span>Credential ID (System Generated)</span>
                     </label>
                     <input
                       type="text"
-                      value={editForm.certificateNumber}
-                      onChange={e => setEditForm({ ...editForm, certificateNumber: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-mono font-bold text-white focus:outline-none focus:border-amber-400"
-                      placeholder="GLA-YARA-2026-XXXXXX"
+                      readOnly
+                      value={editForm.certificateNumber || certificate?.certificateNumber || generateSystemCertificateNumber('ROB')}
+                      className="w-full px-3 py-2 bg-slate-950 border border-amber-500/30 rounded-xl text-xs font-mono font-bold text-amber-300 cursor-not-allowed opacity-90"
                     />
                   </div>
 
@@ -937,17 +957,57 @@ export const GreatLearningCertificateModal: React.FC<Props> = ({
                     )}
                   </div>
 
-                  {/* Citation text */}
-                  <div className="space-y-1 md:col-span-2 lg:col-span-3">
-                    <label className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-                      Citation / Certification Statement Text (Leave empty for intelligent default)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={editForm.citationText}
-                      onChange={e => setEditForm({ ...editForm, citationText: e.target.value })}
-                      placeholder="Optional custom citation text on certificate..."
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs font-medium text-white focus:outline-none focus:border-amber-400 leading-relaxed"
+                  {/* Full Master Template Fields */}
+                  <div className="md:col-span-2 lg:col-span-3 pt-2">
+                    <YaraCertificateEditorPanel
+                      value={{
+                        certificateNumber: activeCert?.certificateNumber || certificate?.certificateNumber || generateSystemCertificateNumber('ROB'),
+                        verificationUrl: activeCert?.verificationUrl || buildSystemVerificationUrl(activeCert?.certificateNumber || 'YARA-ROB-2026-0001'),
+                        organizationName: editForm.organizationName,
+                        mottoText: editForm.mottoText,
+                        logoUrl: editForm.logoUrl,
+                        certificateTitle: editForm.certificateTitle,
+                        certificateSubtitle: editForm.certificateSubtitle || editForm.courseTitle,
+                        awardedToLabel: editForm.awardedToLabel,
+                        recipientName: editForm.studentName,
+                        representingLabel: editForm.representingLabel,
+                        institutionName: editForm.institutionName,
+                        regionText: editForm.regionText,
+                        distinctionBadge: editForm.distinctionBadge || editForm.grade,
+                        signerName: editForm.directorName,
+                        signerTitle: editForm.directorTitle,
+                        signerOrg: editForm.signerOrg,
+                        signatureUrl: editForm.signatureUrl,
+                        issueDate: editForm.issueDate,
+                        verifyHeading: editForm.verifyHeading,
+                        verifySubtext: editForm.verifySubtext,
+                        verifyDisplayUrl: editForm.verifyDisplayUrl
+                      }}
+                      onChange={(updated: MasterCertificateData) => {
+                        setEditForm(prev => ({
+                          ...prev,
+                          organizationName: updated.organizationName ?? prev.organizationName,
+                          mottoText: updated.mottoText ?? prev.mottoText,
+                          logoUrl: updated.logoUrl ?? prev.logoUrl,
+                          certificateTitle: updated.certificateTitle ?? prev.certificateTitle,
+                          certificateSubtitle: updated.certificateSubtitle ?? prev.certificateSubtitle,
+                          awardedToLabel: updated.awardedToLabel ?? prev.awardedToLabel,
+                          studentName: updated.recipientName ?? prev.studentName,
+                          representingLabel: updated.representingLabel ?? prev.representingLabel,
+                          institutionName: updated.institutionName ?? prev.institutionName,
+                          regionText: updated.regionText ?? prev.regionText,
+                          distinctionBadge: updated.distinctionBadge ?? prev.distinctionBadge,
+                          grade: updated.distinctionBadge ?? prev.grade,
+                          directorName: updated.signerName ?? prev.directorName,
+                          directorTitle: updated.signerTitle ?? prev.directorTitle,
+                          signerOrg: updated.signerOrg ?? prev.signerOrg,
+                          signatureUrl: updated.signatureUrl ?? prev.signatureUrl,
+                          issueDate: updated.issueDate ?? prev.issueDate,
+                          verifyHeading: updated.verifyHeading ?? prev.verifyHeading,
+                          verifySubtext: updated.verifySubtext ?? prev.verifySubtext,
+                          verifyDisplayUrl: updated.verifyDisplayUrl ?? prev.verifyDisplayUrl
+                        }));
+                      }}
                     />
                   </div>
                 </div>
@@ -959,18 +1019,32 @@ export const GreatLearningCertificateModal: React.FC<Props> = ({
               <YaraAccreditedCertificateCanvas
                 innerRef={certRenderRef}
                 data={{
-                  certificateNumber: activeCert?.certificateNumber || 'GLA-YARA-2026-000000',
-                  studentName: activeCert?.studentName || 'Recipient Name',
-                  courseTitle: activeCert?.courseTitle || 'Robotics & STEM Engineering',
+                  certificateNumber: activeCert?.certificateNumber || generateSystemCertificateNumber('ROB'),
+                  studentName: editForm.studentName || activeCert?.studentName || 'Recipient Name',
+                  courseTitle: editForm.courseTitle || activeCert?.courseTitle || 'Robotics & STEM Engineering',
                   certificateType: (editForm.certificateType as CertificateType) || 'robotics',
                   roboticsLevel: (Number(editForm.roboticsLevel) as RoboticsLevel) || 1,
-                  issueDate: activeCert?.issueDate || 'October 04, 2026',
-                  verificationUrl: activeCert?.verificationUrl || `https://yara.org/verify-certificate?id=${activeCert?.certificateNumber}`,
-                  directorName: editForm.directorName || 'Harish Subramanian',
-                  directorTitle: editForm.directorTitle || 'Academic Director, YARA Learning Academy',
-                  organizationName: editForm.organizationName || 'YARA Learning Academy',
+                  issueDate: editForm.issueDate || activeCert?.issueDate || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+                  verificationUrl: activeCert?.verificationUrl || buildSystemVerificationUrl(activeCert?.certificateNumber || ''),
+                  directorName: editForm.directorName || 'Mr. S.O. Manongwa',
+                  directorTitle: editForm.directorTitle || 'Founder & Lead Instructor',
+                  signerOrg: editForm.signerOrg || 'Young Africans Robotics Association (YARA)',
+                  organizationName: editForm.organizationName || 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+                  mottoText: editForm.mottoText || 'INNOVATE  •  EDUCATE  •  EMPOWER',
+                  certificateTitle: editForm.certificateTitle || 'CERTIFICATE OF COMPLETION',
+                  certificateSubtitle: editForm.certificateSubtitle || editForm.courseTitle || activeCert?.courseTitle,
+                  awardedToLabel: editForm.awardedToLabel || 'AWARDED TO',
+                  representingLabel: editForm.representingLabel || 'Representing:',
+                  institutionName: editForm.institutionName || activeCert?.courseTitle || 'YARA Robotics & AI Academy',
+                  regionText: editForm.regionText || '',
+                  distinctionBadge: editForm.distinctionBadge || editForm.grade || activeCert?.grade,
+                  logoUrl: editForm.logoUrl || ASSETS.LOGO,
+                  signatureUrl: editForm.signatureUrl || ASSETS.SIGNATURE_MANONGWA,
+                  verifyHeading: editForm.verifyHeading || 'VERIFY',
+                  verifySubtext: editForm.verifySubtext || 'Scan the QR Code or visit',
+                  verifyDisplayUrl: editForm.verifyDisplayUrl || 'yara.org/verify',
                   citationText: editForm.citationText,
-                  grade: activeCert?.grade,
+                  grade: editForm.grade || activeCert?.grade,
                   score: activeCert?.score,
                   skillsAcquired: activeCert?.skillsAcquired,
                   coSignerName: editForm.coSignerName,

@@ -17,6 +17,11 @@ import { CertificateEligibilityCheck } from '../../types/yaraLms';
 import { Certificate } from '../../types/curriculum';
 import { checkCertificateEligibility, issueOrGetCertificate } from '../../services/yaraLmsService';
 import { ASSETS } from '../../constants/assets';
+import {
+  YaraMasterCertificateCanvas,
+  generateSystemCertificateNumber,
+  buildSystemVerificationUrl
+} from '../certificates/YaraMasterCertificateCanvas';
 
 interface Props {
   userId: string;
@@ -237,93 +242,32 @@ export const YaraLmsCertificateModal: React.FC<Props> = ({
               </button>
             </div>
 
-            <div className="bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 border-4 border-amber-400/40 rounded-3xl p-8 sm:p-12 text-center relative overflow-hidden shadow-2xl">
-              {/* Outer decorative borders */}
-              <div className="absolute inset-2 border border-amber-400/20 rounded-2xl pointer-events-none"></div>
-
-              <div className="flex items-center justify-center gap-3 mb-4">
-                <div className="w-12 h-12 rounded-full bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-amber-400 shadow-lg">
-                  <Award size={28} />
-                </div>
-              </div>
-
-              <h3 className="text-xs uppercase tracking-[0.25em] font-black text-amber-400 mb-1">
-                Young Africans Robotics Association
-              </h3>
-              <h4 className="text-[11px] text-slate-400 uppercase tracking-widest mb-6">
-                Directorate of Robotics, Hardware Engineering & STEM Innovation
-              </h4>
-
-              <div className="text-xs text-slate-300 italic mb-2">This is to certify that</div>
-              <h1 className="text-2xl sm:text-4xl font-serif font-black text-white tracking-wide border-b border-amber-400/30 pb-3 max-w-xl mx-auto">
-                {certificate?.student_name}
-              </h1>
-
-              <div className="text-xs text-slate-300 mt-4 max-w-lg mx-auto leading-relaxed">
-                has successfully completed all theoretical, laboratory, and research sessions, passed all examinations, built and stress-tested physical autonomous robotics hardware, and successfully defended an original Capstone Innovation Project in:
-              </div>
-
-              <div className="text-base sm:text-lg font-bold text-amber-300 mt-3 max-w-xl mx-auto">
-                {certificate?.course_title}
-              </div>
-
-              <div className="inline-block bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-4 py-1 rounded-full text-xs font-bold mt-4">
-                Grade Awarded: {certificate?.grade} ({certificate?.score}%)
-              </div>
-
-              {/* Signatures, Partner Branding & Verification Footer */}
-              <div className="mt-8 pt-6 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-6 text-left items-end">
-                {/* Founder & Lead Instructor Signature */}
-                <div className="flex flex-col items-center text-center">
-                  <div className="h-12 flex items-end justify-center mb-1">
-                    <img 
-                      src={ASSETS.SIGNATURE_MANONGWA} 
-                      alt="Mr. S.O. Manongwa Signature" 
-                      className="max-h-10 object-contain mix-blend-screen opacity-90"
-                    />
-                  </div>
-                  <div className="w-36 border-t border-slate-700 pt-1">
-                    <p className="text-[11px] font-bold text-slate-200">Mr. S.O. Manongwa</p>
-                    <p className="text-[9px] text-slate-400">Founder & Lead Instructor</p>
-                  </div>
-                </div>
-
-                {/* Official YARA Seal */}
-                <div className="text-center">
-                  <div className="w-16 h-16 border border-amber-400/40 rounded-full mx-auto flex items-center justify-center text-amber-400/80 mb-1">
-                    <ShieldCheck size={32} />
-                  </div>
-                  <div className="text-[9px] uppercase tracking-widest text-amber-400 font-bold">Official YARA Seal</div>
-                </div>
-
-                {/* Regional President Signature */}
-                <div className="flex flex-col items-center text-center">
-                  <div className="h-12 flex items-end justify-center mb-1">
-                    <img 
-                      src={ASSETS.SIGNATURE_CHIAMBIRO} 
-                      alt="Ms. A.M. Chiambiro Signature" 
-                      className="max-h-10 object-contain mix-blend-screen opacity-90"
-                    />
-                  </div>
-                  <div className="w-36 border-t border-slate-700 pt-1">
-                    <p className="text-[11px] font-bold text-slate-200">Ms. A.M. Chiambiro</p>
-                    <p className="text-[9px] text-slate-400">Regional President</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-800/60 flex items-center justify-between text-xs">
-                <div>
-                  <div className="text-[10px] text-slate-500 uppercase tracking-wider">Date of Award</div>
-                  <div className="text-xs font-bold text-slate-300 mt-0.5">{certificate?.issue_date}</div>
-                </div>
-
-                <div className="text-right">
-                  <div className="text-[10px] text-slate-500 uppercase tracking-wider">Verification ID</div>
-                  <div className="text-xs font-mono font-bold text-amber-400 mt-0.5">{certificate?.certificate_number}</div>
-                </div>
-              </div>
-            </div>
+            <YaraMasterCertificateCanvas
+              id="yara-lms-graduate-certificate"
+              data={{
+                certificateNumber: certificate?.certificate_number || generateSystemCertificateNumber('LMS'),
+                verificationUrl: buildSystemVerificationUrl(certificate?.certificate_number || generateSystemCertificateNumber('LMS')),
+                categoryPrefix: 'LMS',
+                organizationName: 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+                mottoText: 'INNOVATE  •  EDUCATE  •  EMPOWER',
+                logoUrl: ASSETS.LOGO,
+                certificateTitle: 'CERTIFICATE OF COMPLETION',
+                certificateSubtitle: (certificate?.course_title || 'YARA ROBOTICS & HARDWARE ENGINEERING ACADEMY').toUpperCase(),
+                awardedToLabel: 'AWARDED TO',
+                recipientName: certificate?.student_name || studentName,
+                representingLabel: 'Programme:',
+                institutionName: certificate?.course_title || 'YARA Robotics & Engineering Academy',
+                distinctionBadge: `${certificate?.grade || 'Distinction'}${certificate?.score ? ` (${certificate.score}%)` : ''} in Robotics & STEM`,
+                signerName: 'Mr. S.O. Manongwa',
+                signerTitle: 'Founder & Lead Instructor',
+                signerOrg: 'Young Africans Robotics Association (YARA)',
+                signatureUrl: ASSETS.SIGNATURE_MANONGWA,
+                issueDate: certificate?.issue_date || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+                verifyHeading: 'VERIFY',
+                verifySubtext: 'Scan the QR Code or visit',
+                verifyDisplayUrl: 'yara.org/verify'
+              }}
+            />
           </div>
         )}
       </div>

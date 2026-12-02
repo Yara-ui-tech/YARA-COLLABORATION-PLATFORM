@@ -8,6 +8,19 @@ export interface CertificateTemplate {
   description: string;
   recipient_label: string;
   completion_text: string;
+
+  // Unified Master Certificate Layout Fields (all editable)
+  organization_name?: string;
+  motto_text?: string;
+  certificate_title?: string;
+  representing_label?: string;
+  default_institution?: string;
+  default_region?: string;
+  distinction_badge?: string;
+  signatory_1_org?: string;
+  verify_heading?: string;
+  verify_subtext?: string;
+  verify_display_url?: string;
   
   // Brand Corporate Colors (from YARA Logo)
   primary_color: string;   // Deep Navy #0f172a

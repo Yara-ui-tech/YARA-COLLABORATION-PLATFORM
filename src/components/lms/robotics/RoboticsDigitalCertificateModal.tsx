@@ -1,16 +1,14 @@
-import React, { useRef } from 'react';
-import { 
-  X, 
-  Download, 
-  Share2, 
-  CheckCircle2, 
-  ShieldCheck, 
-  ExternalLink,
-  Award,
-  QrCode
-} from 'lucide-react';
-import { useQrCode } from '../../../utils/qrCodeHelper';
+import React, { useRef, useState, useEffect } from 'react';
+import { X, Download, Award, Edit3 } from 'lucide-react';
+import { useAuth } from '../../AuthContext';
 import { ASSETS } from '../../../constants/assets';
+import {
+  YaraMasterCertificateCanvas,
+  YaraCertificateEditorPanel,
+  MasterCertificateData,
+  generateSystemCertificateNumber,
+  buildSystemVerificationUrl
+} from '../../certificates/YaraMasterCertificateCanvas';
 
 interface Props {
   isOpen: boolean;
@@ -34,174 +32,124 @@ export const RoboticsDigitalCertificateModal: React.FC<Props> = ({
   programmeCompleted,
   schoolName = 'YARA Robotics & Engineering Chapter',
   issueDate = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-  grade = 'Distinction',
-  duration = '12 Practical Sessions (24 Hours Laboratory Instruction)'
+  grade = 'Distinction'
 }) => {
   const certRef = useRef<HTMLDivElement>(null);
+  const { profile, user } = useAuth();
+  const [showEditor, setShowEditor] = useState(false);
+
+  const userEmail = (user?.email || profile?.email || '').toLowerCase();
+  const isAdmin =
+    profile?.role === 'admin' ||
+    userEmail === 'manongwasimbarashe394@gmail.com' ||
+    userEmail === 'goyaracorp@gmail.com';
+
+  const buildInitial = (): MasterCertificateData => {
+    const sysCertNum = certificateNumber?.trim() || generateSystemCertificateNumber('ROB');
+    return {
+      certificateNumber: sysCertNum,
+      verificationUrl: buildSystemVerificationUrl(sysCertNum),
+      categoryPrefix: 'ROB',
+      organizationName: 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+      mottoText: 'INNOVATE  •  EDUCATE  •  EMPOWER',
+      logoUrl: ASSETS.LOGO,
+      certificateTitle: 'CERTIFICATE OF COMPLETION',
+      certificateSubtitle: `${levelTitle || 'ROBOTICS & ENGINEERING ACCREDITATION'}`.toUpperCase(),
+      awardedToLabel: 'AWARDED TO',
+      recipientName: learnerName || 'Learner Name',
+      representingLabel: 'Representing:',
+      institutionName: schoolName,
+      regionText: '',
+      distinctionBadge: `${grade} in ${programmeCompleted || 'Robotics Engineering'}`,
+      signerName: 'Mr. S.O. Manongwa',
+      signerTitle: 'Founder & Lead Instructor',
+      signerOrg: 'Young Africans Robotics Association (YARA)',
+      signatureUrl: ASSETS.SIGNATURE_MANONGWA,
+      issueDate,
+      verifyHeading: 'VERIFY',
+      verifySubtext: 'Scan the QR Code or visit',
+      verifyDisplayUrl: 'yara.org/verify'
+    };
+  };
+
+  const [certData, setCertData] = useState<MasterCertificateData>(buildInitial);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCertData(buildInitial());
+      setShowEditor(false);
+    }
+  }, [isOpen, certificateNumber, learnerName, levelTitle, programmeCompleted, schoolName, issueDate, grade]);
 
   if (!isOpen) return null;
-
-  const verificationUrl = `${window.location.origin}/verify-certificate?cert=${encodeURIComponent(certificateNumber)}`;
-  const qrDataUrl = useQrCode(verificationUrl, { width: 120 });
 
   const handlePrint = () => {
     window.print();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-      <div className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm overflow-y-auto">
+      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[94vh]">
         {/* Modal Top Bar */}
-        <div className="px-6 py-4 bg-[#0A1B4D] text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-[#071d49] text-white flex items-center justify-between print:hidden shrink-0">
           <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-[#00C6FF]" />
+            <Award className="w-5 h-5 text-amber-400" />
             <h3 className="text-sm font-bold tracking-wide">
               Official YARA Digital Credential
             </h3>
+            <span className="text-[11px] font-mono text-amber-300 hidden sm:inline">
+              ({certData.certificateNumber})
+            </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                onClick={() => setShowEditor(!showEditor)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                  showEditor ? 'bg-amber-500 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-amber-300'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{showEditor ? 'Hide Editor' : 'Edit Fields'}</span>
+              </button>
+            )}
             <button
               onClick={handlePrint}
-              className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition"
+              className="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Print / Save PDF
+              <span>Print / Save PDF</span>
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
+              className="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Certificate Canvas */}
-        <div className="p-6 sm:p-10 bg-slate-100 flex items-center justify-center">
-          <div 
-            ref={certRef}
-            className="w-full max-w-3xl bg-white rounded-2xl p-8 sm:p-12 shadow-xl border-8 border-double border-[#0A1B4D] relative overflow-hidden text-center"
-          >
-            {/* Watermark Crest */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03]">
-              <img 
-                src={ASSETS.LOGO} 
-                alt="YARA Watermark" 
-                className="w-96 h-96 object-contain"
+        {/* Certificate Canvas & Optional Live Editor */}
+        <div className="p-4 sm:p-6 bg-slate-100 overflow-y-auto space-y-4">
+          {isAdmin && showEditor && (
+            <div className="print:hidden">
+              <YaraCertificateEditorPanel
+                value={certData}
+                onChange={setCertData}
+                onReset={() => setCertData(buildInitial())}
+                onClose={() => setShowEditor(false)}
+                allowRegenerateId={true}
               />
             </div>
+          )}
 
-            {/* Corner Decorative Borders */}
-            <div className="absolute top-3 left-3 w-8 h-8 border-t-2 border-l-2 border-[#00C6FF]" />
-            <div className="absolute top-3 right-3 w-8 h-8 border-t-2 border-r-2 border-[#00C6FF]" />
-            <div className="absolute bottom-3 left-3 w-8 h-8 border-b-2 border-l-2 border-[#00C6FF]" />
-            <div className="absolute bottom-3 right-3 w-8 h-8 border-b-2 border-r-2 border-[#00C6FF]" />
-
-            {/* Header / Logo */}
-            <div className="flex items-center justify-center gap-4 mb-4">
-              <img 
-                src={ASSETS.LOGO} 
-                alt="YARA Logo" 
-                className="w-16 h-16 object-contain"
-              />
-              <div className="text-left">
-                <div className="text-xl font-black text-[#0A1B4D] tracking-wider uppercase">
-                  Young Africans Robotics Association
-                </div>
-                <div className="text-[11px] font-bold text-[#1976D2] uppercase tracking-widest">
-                  Robotics & Engineering Academy • Directorate of Academic Standards
-                </div>
-              </div>
-            </div>
-
-            <div className="my-6">
-              <div className="inline-block px-4 py-1 rounded-full bg-[#E8F4FF] border border-[#1976D2]/30 text-[#0D47A1] text-xs font-black uppercase tracking-widest mb-3">
-                Certificate of Technical Competency
-              </div>
-              <p className="text-xs text-slate-500 uppercase tracking-widest font-semibold">
-                This is officially conferred upon
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-black text-[#0A1B4D] my-2 font-serif underline decoration-[#00C6FF] decoration-2 underline-offset-8">
-                {learnerName}
-              </h2>
-              <p className="text-xs text-slate-600 font-medium max-w-xl mx-auto mt-3">
-                of <span className="font-bold text-slate-800">{schoolName}</span>, who has successfully completed the prescribed coursework, practical laboratory assemblies, and assessment gates for
-              </p>
-              <h3 className="text-lg sm:text-xl font-extrabold text-[#0D47A1] mt-2 mb-1">
-                {levelTitle}
-              </h3>
-              <p className="text-xs text-slate-500 font-semibold">
-                Programme: {programmeCompleted} • Awarded with <strong className="text-emerald-700">{grade}</strong>
-              </p>
-            </div>
-
-            {/* Details Footer Grid */}
-            <div className="pt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-6 items-end mt-8">
-              {/* QR Code */}
-              <div className="flex flex-col items-center sm:items-start text-center sm:text-left">
-                <div className="p-1 bg-white rounded-lg border border-slate-200 shadow-sm inline-block">
-                  <img src={qrDataUrl} alt="Verification QR Code" className="w-16 h-16 object-contain" />
-                </div>
-                <span className="text-[10px] font-mono text-slate-500 mt-1 font-bold">
-                  {certificateNumber}
-                </span>
-                <span className="text-[9px] text-slate-400">
-                  Scan to verify online authenticity
-                </span>
-              </div>
-
-              {/* Dates & Verification */}
-              <div className="text-center">
-                <div className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 mb-1">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  Verified Credential
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Issue Date: <strong className="text-slate-700">{issueDate}</strong>
-                </p>
-                <p className="text-[10px] text-slate-400 mt-0.5">
-                  Duration: {duration}
-                </p>
-              </div>
-
-              {/* Signature */}
-              <div className="text-center sm:text-right">
-                <div className="font-serif italic text-lg font-bold text-[#0A1B4D] border-b border-slate-300 pb-1 inline-block min-w-[140px]">
-                  Simbarashe Manongwa
-                </div>
-                <div className="text-[11px] font-bold text-slate-700 mt-1">
-                  Technical Director & President
-                </div>
-                <div className="text-[9px] text-slate-400 uppercase tracking-wider">
-                  Young Africans Robotics Association
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal Bottom Action Bar */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          <div className="text-slate-500 flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>
-              Permanent Record registered in YARA Digital Registry under #{certificateNumber}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={verificationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 rounded-xl bg-[#0D47A1] text-white font-bold hover:bg-[#0A1B4D] transition flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              Open Verification Page
-            </a>
-          </div>
+          <YaraMasterCertificateCanvas
+            innerRef={certRef}
+            id="robotics-certificate-document"
+            data={certData}
+          />
         </div>
       </div>
     </div>
   );
 };
-
