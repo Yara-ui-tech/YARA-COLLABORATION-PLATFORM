@@ -64,14 +64,10 @@ export function generateSystemCertificateNumber(categoryPrefix = 'CERT'): string
 }
 
 /**
- * Builds the system verification URL encoded inside the certificate QR code.
+ * Builds the official verification URL on www.yaria.tech encoded inside the certificate QR code.
  */
 export function buildSystemVerificationUrl(certificateNumber: string): string {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://yara.org';
-  return `${origin}/verify-certificate/${encodeURIComponent(certificateNumber)}`;
+  return `https://www.yaria.tech/verify/${encodeURIComponent(certificateNumber)}`;
 }
 
 interface MasterCanvasProps {
@@ -129,8 +125,8 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
       year: 'numeric'
     });
   const verifyHeading = data.verifyHeading?.trim() || 'VERIFY';
-  const verifySubtext = data.verifySubtext?.trim() || 'Scan the QR Code or visit';
-  const verifyDisplayUrl = data.verifyDisplayUrl?.trim() || 'yara.org/verify';
+  const verifySubtext = data.verifySubtext?.trim() || 'Scan the QR Code or visit:';
+  const verifyDisplayUrl = data.verifyDisplayUrl?.trim() || 'www.yaria.tech';
 
   // Split motto items cleanly if bullet/dot separated so we can render gold dots
   const mottoParts = mottoText
@@ -158,30 +154,30 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
-          <pattern id="yaraMicroPattern" width="220" height="44" patternUnits="userSpaceOnUse">
+          <pattern id="yaraMicroPattern" width="240" height="36" patternUnits="userSpaceOnUse" patternTransform="rotate(-18)">
             <text
               x="0"
-              y="18"
-              fill="#0b3a82"
-              fillOpacity="0.032"
-              fontSize="7"
+              y="16"
+              fill="#258BE8"
+              fillOpacity="0.07"
+              fontSize="7.5"
               fontWeight="700"
-              letterSpacing="1.6"
+              letterSpacing="1.3"
               fontFamily="sans-serif"
             >
-              YOUNG AFRICANS ROBOTICS ASSOCIATION • {resolvedCertNumber} •
+              YARA • INNOVATE. EDUCATE. EMPOWER. •
             </text>
             <text
-              x="35"
-              y="38"
-              fill="#b8891e"
-              fillOpacity="0.03"
-              fontSize="7"
+              x="92"
+              y="33"
+              fill="#258BE8"
+              fillOpacity="0.065"
+              fontSize="7.5"
               fontWeight="700"
-              letterSpacing="1.6"
+              letterSpacing="1.3"
               fontFamily="sans-serif"
             >
-              YARA OFFICIAL VERIFIED CREDENTIAL • INNOVATE EDUCATE EMPOWER •
+              YARA • INNOVATE. EDUCATE. EMPOWER. •
             </text>
           </pattern>
         </defs>
@@ -826,7 +822,7 @@ export const YaraCertificateEditorPanel: React.FC<EditorPanelProps> = ({
               type="text"
               value={value.verifyDisplayUrl ?? ''}
               onChange={e => update('verifyDisplayUrl', e.target.value)}
-              placeholder="yara.org/verify"
+              placeholder="www.yaria.tech"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 focus:bg-white focus:border-blue-600 outline-none"
             />
           </div>

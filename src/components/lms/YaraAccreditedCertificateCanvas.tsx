@@ -131,8 +131,8 @@ export const YaraAccreditedCertificateCanvas: React.FC<Props> = ({
   const defaultSubtitle = isRobotics
     ? `${data.courseTitle || roboticsConfig.title} — ${roboticsConfig.tag}`
     : isProgramming
-    ? `${data.courseTitle || 'Software & Computational Engineering'} Accreditation`
-    : data.courseTitle || 'AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION';
+      ? `${data.courseTitle || 'Software & Computational Engineering'} Accreditation`
+      : data.courseTitle || 'AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION';
 
   const prefix = isRobotics ? 'ROB' : isProgramming ? 'CODE' : 'AI-EDU';
   const certNumber = data.certificateNumber?.trim() || generateSystemCertificateNumber(prefix);
@@ -171,6 +171,8 @@ export const YaraAccreditedCertificateCanvas: React.FC<Props> = ({
         verifyHeading: data.verifyHeading || 'VERIFY',
         verifySubtext: data.verifySubtext || 'Scan the QR Code or visit',
         verifyDisplayUrl: data.verifyDisplayUrl || 'yara.org/verify',
+        verifySubtext: data.verifySubtext || 'Scan the QR Code or visit:',
+        verifyDisplayUrl: data.verifyDisplayUrl || 'www.yaria.tech',
         hasPartner: data.hasPartner,
         partnerName: data.partnerName,
         partnerLogoUrl: data.partnerLogoUrl

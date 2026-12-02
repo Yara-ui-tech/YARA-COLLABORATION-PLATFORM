@@ -33,6 +33,16 @@ import { yaraV3Service } from '../services/v3/yaraV3Service';
 import { EducatorCertificateData } from '../types/eventRegistration';
 import EducatorCertificate from '../components/events/EducatorCertificate';
 import { ASSETS } from '../constants/assets';
+import {
+  verifyCertificateInRegistry,
+  RegistryVerificationResult,
+  logVerificationAttempt
+} from '../services/yaraCertificateStudioService';
+import {
+  YaraVectorCertificateRenderer,
+  downloadCertificateSvgAsPdf
+} from '../components/certificates/YaraVectorCertificateRenderer';
+import { YaraMasterCertificateCanvas } from '../components/certificates/YaraMasterCertificateCanvas';
 
 export default function VerifyCertificate() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -43,12 +53,14 @@ export default function VerifyCertificate() {
   const [certificate, setCertificate] = useState<VerifiableGreatLearningCertificate | null>(null);
   const [legacyCertificate, setLegacyCertificate] = useState<any | null>(null);
   const [educatorCertificate, setEducatorCertificate] = useState<EducatorCertificateData | null>(null);
+  const [studioVerification, setStudioVerification] = useState<RegistryVerificationResult | null>(null);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
 
   const certCardRef = useRef<HTMLDivElement>(null);
+  const studioSvgRef = useRef<SVGSVGElement | null>(null);
 
   useEffect(() => {
     if (certIdFromQuery) {
@@ -65,8 +77,17 @@ export default function VerifyCertificate() {
     setCertificate(null);
     setLegacyCertificate(null);
     setEducatorCertificate(null);
+    setStudioVerification(null);
 
     try {
+      // 0A. Check Authoritative YARA Certificate Studio Database Registry (www.yaria.tech/verify)
+      const studioRes = await verifyCertificateInRegistry(code);
+      if (studioRes.found) {
+        setStudioVerification(studioRes);
+        setLoading(false);
+        return;
+      }
+
       // 0. Check Master v3.3 verify_certificate RPC
       const v3Cert = await yaraV3Service.verifyCertificate(code);
       if (v3Cert) {
@@ -101,6 +122,8 @@ export default function VerifyCertificate() {
       const foundLegacy = await getPublicCertificate(code);
       if (foundLegacy) {
         setLegacyCertificate(foundLegacy);
+      } else {
+        await logVerificationAttempt(code, 'not_found');
       }
     } catch (e) {
       console.error('Verify error:', e);
@@ -192,7 +215,7 @@ export default function VerifyCertificate() {
               <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Enter Credential ID (e.g. GLA-YARA-2026-008492, EDU-2026-AI-HARARE...)"
+                placeholder="Enter Credential ID (e.g. YARA-AI-EDU-2026-0001, YARA-ROB-2026-0001...)"
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
@@ -214,6 +237,179 @@ export default function VerifyCertificate() {
                 <div className="py-12 text-center text-xs text-slate-400">
                   <div className="w-7 h-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
                   Querying institutional registry and cryptographic database…
+                </div>
+              ) : studioVerification?.found && studioVerification.certificate ? (
+                /* Authoritative YARA Certificate Studio Verification Report */
+                <div className="space-y-6">
+                  {studioVerification.result === 'revoked' ? (
+                    <div className="p-6 rounded-2xl bg-red-950/60 border border-red-500/50 text-red-100 flex items-start gap-3.5">
+                      <XCircle className="w-7 h-7 text-red-400 shrink-0 mt-0.5" />
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-base font-black text-red-200 uppercase">
+                            Verification Warning: Certificate Revoked
+                          </h4>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-500/30 text-red-200">
+                            REVOKED
+                          </span>
+                        </div>
+                        <p className="text-xs text-red-200/90 leading-relaxed">
+                          Credential <strong>{studioVerification.certificate.certificate_number}</strong> issued to{' '}
+                          <strong>{studioVerification.certificate.recipient_name}</strong> has been formally{' '}
+                          <strong>REVOKED</strong> by the Young Africans Robotics Association (YARA) and is no longer valid.
+                        </p>
+                      </div>
+                    </div>
+                  ) : studioVerification.result === 'expired' ? (
+                    <div className="p-6 rounded-2xl bg-amber-950/60 border border-amber-500/50 text-amber-100 flex items-start gap-3.5">
+                      <Lock className="w-7 h-7 text-amber-400 shrink-0 mt-0.5" />
+                      <div className="space-y-1.5">
+                        <h4 className="text-base font-black text-amber-200 uppercase">
+                          Certificate Status: Expired
+                        </h4>
+                        <p className="text-xs text-amber-200/90">
+                          Credential <strong>{studioVerification.certificate.certificate_number}</strong> for{' '}
+                          <strong>{studioVerification.certificate.recipient_name}</strong> has expired.
+                        </p>
+                      </div>
+                    </div>
+                  ) : studioVerification.result === 'locked' ? (
+                    <div className="p-6 rounded-2xl bg-amber-950/60 border border-amber-500/50 text-amber-100 flex items-start gap-3.5">
+                      <Lock className="w-7 h-7 text-amber-400 shrink-0 mt-0.5" />
+                      <div className="space-y-1.5">
+                        <h4 className="text-base font-black text-amber-200 uppercase">
+                          Certificate Pending Administrative Release
+                        </h4>
+                        <p className="text-xs text-amber-200/90">
+                          Record <strong>{studioVerification.certificate.certificate_number}</strong> is currently locked awaiting final YARA administrative unlock.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5">
+                          <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <CheckCircle2 className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-black text-emerald-900 uppercase tracking-wide flex items-center gap-2">
+                              <span>Verification Result: VALID &amp; AUTHENTIC</span>
+                              <span className="px-2 py-0.5 rounded bg-emerald-200 text-emerald-900 text-[10px] font-black uppercase">
+                                www.yaria.tech
+                              </span>
+                            </div>
+                            <p className="text-xs text-emerald-800 font-medium mt-0.5">
+                              Verified directly against the official Young Africans Robotics Association (YARA) database.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 print:hidden">
+                          {studioVerification.certificate.design_json && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!studioSvgRef.current) return;
+                                setIsExportingPdf(true);
+                                try {
+                                  await downloadCertificateSvgAsPdf(
+                                    studioSvgRef.current,
+                                    `${studioVerification.certificate!.certificate_number}.pdf`
+                                  );
+                                } finally {
+                                  setIsExportingPdf(false);
+                                }
+                              }}
+                              disabled={isExportingPdf}
+                              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>{isExportingPdf ? 'Generating...' : 'Download 300 DPI PDF'}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={handleCopyLink}
+                            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center gap-1 cursor-pointer"
+                          >
+                            {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedLink ? 'Copied' : 'Share'}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Public Verification Details Grid (No private admin info exposed) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-left">
+                        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Certificate Holder</div>
+                          <div className="text-sm font-black text-white mt-0.5">{studioVerification.certificate.recipient_name}</div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Certificate Number</div>
+                          <div className="text-sm font-mono font-black text-amber-300 mt-0.5">{studioVerification.certificate.certificate_number}</div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Programme Completed</div>
+                          <div className="text-xs font-bold text-white mt-0.5">{studioVerification.certificate.programme}</div>
+                        </div>
+                        {studioVerification.certificate.institution && studioVerification.certificate.category !== 'ai-for-educators' && (
+                          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                            <div className="text-[10px] uppercase font-bold text-slate-400">Institution</div>
+                            <div className="text-xs font-bold text-white mt-0.5">
+                              {studioVerification.certificate.institution}
+                              {studioVerification.certificate.province ? ` (${studioVerification.certificate.province})` : ''}
+                            </div>
+                          </div>
+                        )}
+                        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Date Issued</div>
+                          <div className="text-sm font-bold text-white mt-0.5">{studioVerification.certificate.issue_date}</div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Issuing Organisation</div>
+                          <div className="text-xs font-bold text-white mt-0.5">{studioVerification.certificate.issuing_organisation}</div>
+                        </div>
+                        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800">
+                          <div className="text-[10px] uppercase font-bold text-slate-400">Certificate Status</div>
+                          <div className="text-xs font-black uppercase text-emerald-400 mt-0.5">
+                            {studioVerification.certificate.status} — Verified
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* High-Definition Official Certificate Render */}
+                      <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                        {studioVerification.certificate.design_json ? (
+                          <YaraVectorCertificateRenderer
+                            svgRef={studioSvgRef}
+                            design={studioVerification.certificate.design_json}
+                            certificateNumber={studioVerification.certificate.certificate_number}
+                          />
+                        ) : (
+                          <YaraMasterCertificateCanvas
+                            data={{
+                              certificateNumber: studioVerification.certificate.certificate_number,
+                              verificationUrl: studioVerification.certificate.verification_url,
+                              recipientName: studioVerification.certificate.recipient_name,
+                              certificateTitle: studioVerification.certificate.certificate_title,
+                              certificateSubtitle: studioVerification.certificate.programme,
+                              institutionName:
+                                studioVerification.certificate.category === 'ai-for-educators'
+                                  ? ''
+                                  : studioVerification.certificate.institution,
+                              regionText:
+                                studioVerification.certificate.category === 'ai-for-educators'
+                                  ? ''
+                                  : studioVerification.certificate.province,
+                              distinctionBadge: studioVerification.certificate.achievement,
+                              issueDate: studioVerification.certificate.issue_date
+                            }}
+                          />
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : educatorCertificate ? (
                 /* Educator Certificate View */

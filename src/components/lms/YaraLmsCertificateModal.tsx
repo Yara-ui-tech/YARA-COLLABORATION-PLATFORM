@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  Award, 
-  CheckCircle, 
-  AlertTriangle, 
-  Lock, 
-  Printer, 
-  ExternalLink, 
-  ShieldCheck, 
+import {
+  X,
+  Award,
+  CheckCircle,
+  AlertTriangle,
+  Lock,
+  Printer,
+  ExternalLink,
+  ShieldCheck,
   QrCode,
   Zap,
   Download,
@@ -264,8 +264,8 @@ export const YaraLmsCertificateModal: React.FC<Props> = ({
                 signatureUrl: ASSETS.SIGNATURE_MANONGWA,
                 issueDate: certificate?.issue_date || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
                 verifyHeading: 'VERIFY',
-                verifySubtext: 'Scan the QR Code or visit',
-                verifyDisplayUrl: 'yara.org/verify'
+                verifySubtext: 'Scan the QR Code or visit:',
+                verifyDisplayUrl: 'www.yaria.tech'
               }}
             />
           </div>

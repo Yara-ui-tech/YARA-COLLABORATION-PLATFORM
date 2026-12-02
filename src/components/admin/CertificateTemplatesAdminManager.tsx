@@ -589,8 +589,8 @@ export default function CertificateTemplatesAdminManager() {
                     signatureUrl: editForm.signatory_1_signature_url || ASSETS.SIGNATURE_MANONGWA,
                     issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
                     verifyHeading: editForm.verify_heading || 'VERIFY',
-                    verifySubtext: editForm.verify_subtext || 'Scan the QR Code or visit',
-                    verifyDisplayUrl: editForm.verify_display_url || 'yara.org/verify',
+                    verifySubtext: editForm.verify_subtext || 'Scan the QR Code or visit:',
+                    verifyDisplayUrl: editForm.verify_display_url || 'www.yaria.tech',
                     hasPartner: editForm.has_partner,
                     partnerName: editForm.partner_name,
                     partnerLogoUrl: editForm.partner_logo_url

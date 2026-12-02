@@ -32,6 +32,7 @@ import MemberDirectoryAdminTab from '../components/admin/MemberDirectoryAdminTab
 import EducationalResourcesAdminTab from '../components/admin/EducationalResourcesAdminTab';
 import EquityInclusionAdminTab from '../components/admin/EquityInclusionAdminTab';
 import ShopManagerAdminTab from '../components/admin/ShopManagerAdminTab';
+import YaraCertificateStudioHub from '../components/admin/YaraCertificateStudioHub';
 import { Sliders, Heart, Upload, HeartHandshake, Layers } from 'lucide-react';
 
 interface UserProfile {
@@ -1124,6 +1125,7 @@ export default function Admin() {
       { id: 'feedbacks_testimonials', label: 'Testimonials & Reviews', icon: Heart },
     ],
     lms: [
+      { id: 'certificates_studio', label: 'Certificates Designer & Unlock Hub', icon: Award, badge: 'Studio' },
       { id: 'learning_academy', label: 'Academy Courses & Tiers', icon: BookOpen, badge: 'Tiers 1–4' },
       { id: 'resources_media', label: 'Technical Datasheets & Schematics', icon: Upload, badge: 'Uploads' },
       { id: 'yara_kids', label: 'YARA Kids STEM (Ages 3–8)', icon: Star },
@@ -1331,26 +1333,26 @@ export default function Admin() {
             </div>
           </button>
 
-          {/* Action 6: Study Datasheet / Schematic */}
+          {/* Action 6: Certificates Designer & Unlock Hub */}
           <button
             onClick={() => {
               setActiveHub('lms');
-              setActiveTab('resources_media');
-              setSearchParams({ tab: 'resources_media' });
+              setActiveTab('certificates_studio');
+              setSearchParams({ tab: 'certificates_studio' });
             }}
             className={cn(
               "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'resources_media'
-                ? "bg-teal-600 text-white border-teal-500 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-teal-400"
+              activeTab === 'certificates_studio'
+                ? "bg-amber-500 text-slate-950 font-black border-amber-400 shadow-md"
+                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-amber-400"
             )}
           >
-            <div className="w-8 h-8 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Upload className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Award className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-xs font-black block text-white leading-tight">+ Datasheet / PDF</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Lab guide &amp; schematics</span>
+              <span className="text-xs font-black block text-white leading-tight">Certificates Studio</span>
+              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Design, unlock &amp; bulk ZIP</span>
             </div>
           </button>
         </div>
@@ -2290,6 +2292,11 @@ export default function Admin() {
         {activeTab === 'site_content' && (
           <div className="p-6 md:p-8">
             <SiteContentAdminTab />
+          </div>
+        )}
+        {activeTab === 'certificates_studio' && (
+          <div className="p-6 md:p-8">
+            <YaraCertificateStudioHub />
           </div>
         )}
         {activeTab === 'learning_academy' && (

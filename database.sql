@@ -5614,3 +5614,125 @@ CREATE POLICY "Public update stipend slips" ON public.stipend_slips FOR UPDATE U
 
 DROP POLICY IF EXISTS "Public delete stipend slips" ON public.stipend_slips;
 CREATE POLICY "Public delete stipend slips" ON public.stipend_slips FOR DELETE USING (true);
+
+
+-- ============================================================================
+-- YARA PROFESSIONAL CERTIFICATE DESIGNER & GENERATOR SCHEMA (www.yaria.tech)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS public.certificate_programmes (
+  id TEXT PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  description TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.certificate_institutions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  province TEXT,
+  country TEXT DEFAULT 'Zimbabwe',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.certificate_templates (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  programme_code TEXT NOT NULL DEFAULT 'CERT',
+  description TEXT,
+  design_json JSONB NOT NULL,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.yara_certificates (
+  id TEXT PRIMARY KEY,
+  certificate_number TEXT UNIQUE NOT NULL,
+  recipient_name TEXT NOT NULL,
+  recipient_email TEXT,
+  institution TEXT,
+  province TEXT,
+  programme TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'general',
+  certificate_title TEXT NOT NULL DEFAULT 'CERTIFICATE OF COMPLETION',
+  achievement TEXT NOT NULL DEFAULT 'Distinction',
+  issue_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'valid' CHECK (status IN ('valid', 'revoked', 'expired')),
+  is_unlocked BOOLEAN NOT NULL DEFAULT TRUE,
+  verification_url TEXT NOT NULL,
+  template_id TEXT REFERENCES public.certificate_templates(id) ON DELETE SET NULL,
+  design_json JSONB,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.certificate_verification_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  certificate_number TEXT NOT NULL,
+  recipient_name TEXT,
+  result TEXT NOT NULL CHECK (result IN ('valid', 'revoked', 'expired', 'locked', 'not_found')),
+  verified_at TIMESTAMPTZ DEFAULT NOW(),
+  user_agent TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_yara_certificates_number ON public.yara_certificates (LOWER(certificate_number));
+CREATE INDEX IF NOT EXISTS idx_yara_certificates_category ON public.yara_certificates (category);
+CREATE INDEX IF NOT EXISTS idx_yara_certificates_status ON public.yara_certificates (status);
+CREATE INDEX IF NOT EXISTS idx_cert_verif_history_number ON public.certificate_verification_history (LOWER(certificate_number));
+
+ALTER TABLE public.certificate_programmes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.certificate_institutions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.certificate_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.yara_certificates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.certificate_verification_history ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public verify yara_certificates" ON public.yara_certificates;
+CREATE POLICY "Public verify yara_certificates"
+  ON public.yara_certificates FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admins manage yara_certificates" ON public.yara_certificates;
+CREATE POLICY "Admins manage yara_certificates"
+  ON public.yara_certificates FOR ALL
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid() AND p.role = 'admin'
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins manage certificate_templates" ON public.certificate_templates;
+CREATE POLICY "Admins manage certificate_templates"
+  ON public.certificate_templates FOR ALL
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid() AND p.role = 'admin'
+    )
+  );
+
+DROP POLICY IF EXISTS "Public read certificate_templates" ON public.certificate_templates;
+CREATE POLICY "Public read certificate_templates"
+  ON public.certificate_templates FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Public insert verification_history" ON public.certificate_verification_history;
+CREATE POLICY "Public insert verification_history"
+  ON public.certificate_verification_history FOR INSERT
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Admins read verification_history" ON public.certificate_verification_history;
+CREATE POLICY "Admins read verification_history"
+  ON public.certificate_verification_history FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid() AND p.role = 'admin'
+    )
+  );

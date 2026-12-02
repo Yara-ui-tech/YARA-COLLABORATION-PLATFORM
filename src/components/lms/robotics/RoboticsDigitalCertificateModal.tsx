@@ -67,8 +67,8 @@ export const RoboticsDigitalCertificateModal: React.FC<Props> = ({
       signatureUrl: ASSETS.SIGNATURE_MANONGWA,
       issueDate,
       verifyHeading: 'VERIFY',
-      verifySubtext: 'Scan the QR Code or visit',
-      verifyDisplayUrl: 'yara.org/verify'
+      verifySubtext: 'Scan the QR Code or visit:',
+      verifyDisplayUrl: 'www.yaria.tech'
     };
   };
 

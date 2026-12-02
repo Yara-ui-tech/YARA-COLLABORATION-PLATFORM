@@ -75,8 +75,9 @@ function mapEducatorToMaster(data: EducatorCertificateData): MasterCertificateDa
     awardedToLabel: 'AWARDED TO',
     recipientName: data.recipient_name || 'Recipient Name',
     representingLabel: 'Representing:',
-    institutionName: data.institution_name || '',
-    regionText: data.province || '',
+    // School being represented is not necessary for AI for Educators by default
+    institutionName: '',
+    regionText: '',
     distinctionBadge: data.grade || data.honors || 'Distinction in Educational AI Pedagogy',
     signerName: data.founder_name || 'Mr. S.O. Manongwa',
     signerTitle: founderLines[0] || 'Founder & Lead Instructor',
@@ -84,8 +85,8 @@ function mapEducatorToMaster(data: EducatorCertificateData): MasterCertificateDa
     signatureUrl: data.founder_signature || ASSETS.SIGNATURE_MANONGWA,
     issueDate: data.issue_date || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
     verifyHeading: 'VERIFY',
-    verifySubtext: 'Scan the QR Code or visit',
-    verifyDisplayUrl: 'yara.org/verify'
+    verifySubtext: 'Scan the QR Code or visit:',
+    verifyDisplayUrl: 'www.yaria.tech'
   };
 }
 

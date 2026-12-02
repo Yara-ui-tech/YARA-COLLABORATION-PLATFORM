@@ -57,8 +57,8 @@ export default function DigitalCertificateModal({ isOpen, onClose, certificate }
       signatureUrl: ASSETS.SIGNATURE_MANONGWA,
       issueDate: formattedDate,
       verifyHeading: 'VERIFY',
-      verifySubtext: 'Scan the QR Code or visit',
-      verifyDisplayUrl: 'yara.org/verify'
+      verifySubtext: 'Scan the QR Code or visit:',
+      verifyDisplayUrl: 'www.yaria.tech'
     };
   };
 
