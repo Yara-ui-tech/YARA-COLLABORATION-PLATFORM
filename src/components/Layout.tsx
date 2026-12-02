@@ -1,12 +1,9 @@
 import React from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { 
-  Home, User, Briefcase, Users, 
-  LogOut, Menu, X, Calendar, BookOpen, 
-  MessageSquare, ShieldCheck, 
-  BarChart3, Brain, Trophy, 
-  Building2, GraduationCap, Globe, 
-  QrCode, ArrowRight, Sparkles, Radio
+  Home, User, Users, 
+  LogOut, Menu, X, 
+  ShieldCheck, Brain, Trophy, Award
 } from 'lucide-react';
 import { safeSignOut } from '../lib/supabase';
 import { useAuth } from './AuthContext';
@@ -14,10 +11,8 @@ import { cn } from '../lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { ASSETS } from '../constants/assets';
 import { OfflineBanner } from './OfflineBanner';
-import { RuralDataSaverToggle } from './RuralDataSaverToggle';
 import MobileBottomNav from './public/MobileBottomNav';
 import { NotificationBell } from './notifications/NotificationCenter';
-import SponsorPopups from './public/SponsorPopups';
 
 interface NavItem {
   path: string;
@@ -25,25 +20,23 @@ interface NavItem {
   label: string;
   badge?: string;
   adminOnly?: boolean;
+  mentorOnly?: boolean;
 }
 
-// Clean, streamlined navigation — direct and simple
+// Streamlined, focused portal navigation
 const navItems: NavItem[] = [
   { path: '/', icon: Home, label: 'Home' },
-  { path: '/learning', icon: Brain, label: 'Robotics Courses', badge: 'L0–L8' },
-  { path: '/mentorship', icon: Users, label: 'Mentorship', badge: '1-on-1' },
-  { path: '/kids', icon: Sparkles, label: 'YARA Kids', badge: 'Ages 3–8' },
-  { path: '/live', icon: Radio, label: 'Live Stream', badge: 'Live' },
-  { path: '/competitions', icon: Trophy, label: 'Competitions & Arena', badge: '2026' },
-  { path: '/projects', icon: Briefcase, label: 'Hardware Projects' },
-  { path: '/verify-certificate', icon: QrCode, label: 'Verify Certificate' },
-  { path: '/feedback', icon: MessageSquare, label: 'Feedback & Reviews' },
-  { path: '/admin', icon: ShieldCheck, label: 'Admin Console', adminOnly: true },
+  { path: '/learn', icon: Brain, label: 'Academy (LMS)' },
+  { path: '/mentor-dashboard', icon: Award, label: 'Mentor Portal', badge: 'Mentor', mentorOnly: true },
+  { path: '/mentorship', icon: Users, label: 'Mentorship' },
+  { path: '/competitions', icon: Trophy, label: 'Competitions' },
+  { path: '/profile', icon: User, label: 'My Profile' },
+  { path: '/admin', icon: ShieldCheck, label: 'Admin Portal', badge: 'Admin', adminOnly: true },
 ];
 
 export default function Layout() {
   const location = useLocation();
-  const { profile, signOut } = useAuth();
+  const { user, profile, signOut } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
 
   const handleLogout = async () => {
@@ -55,8 +48,16 @@ export default function Layout() {
     }
   };
 
-  const isAdmin = profile?.role === 'admin';
-  const isTeacherOrAdmin = profile?.role === 'teacher' || profile?.role === 'mentor' || profile?.role === 'admin' || isAdmin;
+  const userEmail = (user?.email || profile?.email || '').toLowerCase().trim();
+  const isAdmin =
+    profile?.role === 'admin' ||
+    userEmail === 'manongwasimbarashe394@gmail.com' ||
+    userEmail === 'goyaracorp@gmail.com';
+  const isMentor = profile?.role === 'mentor' || isAdmin;
+
+  const visibleNavItems = navItems.filter(
+    item => (!item.adminOnly || isAdmin) && (!item.mentorOnly || isMentor)
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
@@ -90,49 +91,48 @@ export default function Layout() {
 
         {/* Clean Structured Navigation Items */}
         <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
-          {navItems
-            .filter(item => !item.adminOnly || isAdmin)
-            .map((item) => {
-              const isActive = location.pathname === item.path || 
-                (item.path !== '/' && location.pathname.startsWith(item.path));
+          {visibleNavItems.map((item) => {
+            const isActive =
+              location.pathname === item.path ||
+              (item.path === '/learn' && location.pathname.startsWith('/learning')) ||
+              (item.path !== '/' && location.pathname.startsWith(item.path));
 
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={cn(
-                    "flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors duration-150 text-xs font-semibold",
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  "flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors duration-150 text-xs font-semibold",
+                  isActive
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                )}
+              >
+                <div className="flex items-center space-x-2.5 min-w-0">
+                  <item.icon className={cn(
+                    "w-4 h-4 shrink-0",
+                    isActive ? "text-amber-400" : "text-slate-400"
+                  )} />
+                  <span className="truncate">{item.label}</span>
+                </div>
+
+                {item.badge && (
+                  <span className={cn(
+                    "px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0",
                     isActive
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                  )}
-                >
-                  <div className="flex items-center space-x-2.5 min-w-0">
-                    <item.icon className={cn(
-                      "w-4 h-4 shrink-0",
-                      isActive ? "text-amber-400" : "text-slate-400"
-                    )} />
-                    <span className="truncate">{item.label}</span>
-                  </div>
-
-                  {item.badge && (
-                    <span className={cn(
-                      "px-2 py-0.5 rounded-full text-[9px] font-bold shrink-0",
-                      isActive
-                        ? "bg-amber-400/20 text-amber-300"
-                        : "bg-amber-50 text-amber-800 border border-amber-200/60"
-                    )}>
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+                      ? "bg-amber-400/20 text-amber-300"
+                      : "bg-amber-50 text-amber-800 border border-amber-200/60"
+                  )}>
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* User Footer */}
         <div className="p-3 border-t border-slate-100 bg-white space-y-2">
-          <RuralDataSaverToggle variant="switch" />
           <div className="flex items-center space-x-2.5 px-2 py-1">
             <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 font-bold text-xs overflow-hidden border border-slate-200 shrink-0">
               {profile?.avatar_url ? (
@@ -173,7 +173,7 @@ export default function Layout() {
                 AFRICA
               </span>
             </div>
-            <p className="text-[9px] text-slate-500 font-semibold">Robotics &amp; LMS Ecosystem</p>
+            <p className="text-[9px] text-slate-500 font-semibold">Robotics Academy</p>
           </div>
         </Link>
 
@@ -198,48 +198,36 @@ export default function Layout() {
             exit={{ opacity: 0, y: -20 }}
             className="md:hidden fixed inset-0 z-40 bg-white pt-16 overflow-y-auto"
           >
-            {/* Quick Academy Link */}
-            <div className="p-4 bg-slate-50 border-b border-slate-100">
-              <Link
-                to="/learning"
-                onClick={() => setIsMobileMenuOpen(false)}
-                className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs"
-              >
-                <Brain className="w-4 h-4" />
-                <span>Open Robotics Academy (LMS)</span>
-              </Link>
-            </div>
-
             <nav className="p-4 space-y-1">
-              {navItems
-                .filter(item => !item.adminOnly || isAdmin)
-                .map((item) => {
-                  const isActive = location.pathname === item.path || 
-                    (item.path !== '/' && location.pathname.startsWith(item.path));
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 text-xs font-semibold",
-                        isActive
-                          ? "bg-slate-900 text-white shadow-xs"
-                          : "text-slate-600 hover:bg-slate-100"
-                      )}
-                    >
-                      <div className="flex items-center space-x-2.5">
-                        <item.icon className={cn("w-4 h-4", isActive ? "text-amber-400" : "text-slate-400")} />
-                        <span>{item.label}</span>
-                      </div>
-                      {item.badge && (
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800">
-                          {item.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
+              {visibleNavItems.map((item) => {
+                const isActive =
+                  location.pathname === item.path ||
+                  (item.path === '/learn' && location.pathname.startsWith('/learning')) ||
+                  (item.path !== '/' && location.pathname.startsWith(item.path));
+                return (
+                  <Link
+                    key={item.path}
+                    to={item.path}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={cn(
+                      "flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 text-xs font-semibold",
+                      isActive
+                        ? "bg-slate-900 text-white shadow-xs"
+                        : "text-slate-600 hover:bg-slate-100"
+                    )}
+                  >
+                    <div className="flex items-center space-x-2.5">
+                      <item.icon className={cn("w-4 h-4", isActive ? "text-amber-400" : "text-slate-400")} />
+                      <span>{item.label}</span>
+                    </div>
+                    {item.badge && (
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-100 text-amber-800">
+                        {item.badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
               <button
                 onClick={() => {
                   setIsMobileMenuOpen(false);
@@ -268,4 +256,3 @@ export default function Layout() {
     </div>
   );
 }
-

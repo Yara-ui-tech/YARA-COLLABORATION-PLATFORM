@@ -2,21 +2,23 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, safeSignOut } from '../../lib/supabase';
 import { useAuth } from '../AuthContext';
-import { 
-  LogIn, 
-  UserPlus, 
-  Mail, 
-  Lock, 
-  User, 
-  ArrowRight, 
-  Loader2, 
-  GraduationCap, 
-  CheckCircle2, 
+import {
+  LogIn,
+  UserPlus,
+  Mail,
+  Lock,
+  User,
+  ArrowRight,
+  Loader2,
+  GraduationCap,
+  CheckCircle2,
   AlertCircle,
   Sparkles,
   BookOpen,
   LogOut,
-  IdCard
+  IdCard,
+  Award,
+  ShieldCheck
 } from 'lucide-react';
 import ForgotPasswordModal from '../auth/ForgotPasswordModal';
 
@@ -29,8 +31,9 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
   const { user, profile, isAuthReady, signOut, loginAsGuest } = useAuth();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [selectedPortal, setSelectedPortal] = useState<'member' | 'mentor' | 'admin'>('member');
   const [loginMethod, setLoginMethod] = useState<'email' | 'memberId'>('email');
-  
+
   // Fields
   const [email, setEmail] = useState('');
   const [memberId, setMemberId] = useState('');
@@ -46,6 +49,7 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
   // If already logged in, show authenticated quick launcher
   if (isAuthReady && user) {
     const isAdmin = profile?.role === 'admin' || user.email === 'manongwasimbarashe394@gmail.com' || user.email === 'goyaracorp@gmail.com';
+    const isMentor = profile?.role === 'mentor' || isAdmin;
     const isTeacher = profile?.role === 'teacher';
 
     return (
@@ -100,9 +104,32 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
           </div>
 
           <div className="space-y-2 pt-1">
+            {isAdmin && (
+              <button
+                onClick={() => navigate('/admin')}
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-red-900/30 flex items-center justify-center gap-2 transition hover:scale-102 cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Executive Admin Console</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+
+            {isMentor && (
+              <button
+                onClick={() => navigate('/mentor-dashboard')}
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-amber-900/30 flex items-center justify-center gap-2 transition hover:scale-102 cursor-pointer"
+              >
+                <Award className="w-4 h-4" />
+                <span>Mentor Dashboard &amp; Stipends</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+
             <button
               onClick={() => {
                 if (isAdmin) navigate('/admin');
+                else if (isMentor) navigate('/mentor-dashboard');
                 else if (isTeacher) navigate('/educator-portal');
                 else navigate('/learn');
               }}
@@ -168,12 +195,41 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
         if (signInErr) throw signInErr;
 
         if (signInData.user) {
-          const uRole = signInData.user.user_metadata?.role;
+          let resolvedRole = signInData.user.user_metadata?.role;
+          try {
+            const { data: dbProf } = await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', signInData.user.id)
+              .maybeSingle();
+            if (dbProf?.role) resolvedRole = dbProf.role;
+          } catch { }
+
           const uEmail = signInData.user.email?.toLowerCase();
-          const isAdmin = uEmail === 'manongwasimbarashe394@gmail.com' || uEmail === 'goyaracorp@gmail.com' || uRole === 'admin';
+          const isAdmin = uEmail === 'manongwasimbarashe394@gmail.com' || uEmail === 'goyaracorp@gmail.com' || resolvedRole === 'admin';
+          const isMentor = resolvedRole === 'mentor' || isAdmin;
+
+          if (selectedPortal === 'admin') {
+            if (!isAdmin) {
+              await safeSignOut();
+              throw new Error('Access Denied: The Admin Portal is restricted to assigned YARA administrators only.');
+            }
+            navigate('/admin');
+            return;
+          }
+
+          if (selectedPortal === 'mentor') {
+            if (!isMentor) {
+              await safeSignOut();
+              throw new Error('Access Denied: Your account is not registered as a YARA Mentor. Please select General Member Portal.');
+            }
+            navigate('/mentor-dashboard');
+            return;
+          }
 
           if (isAdmin) navigate('/admin');
-          else if (uRole === 'teacher') navigate('/educator-portal');
+          else if (isMentor) navigate('/mentor-dashboard');
+          else if (resolvedRole === 'teacher') navigate('/educator-portal');
           else navigate('/learn');
         }
       } else {
@@ -246,17 +302,16 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
       <div className="absolute top-0 right-0 w-44 h-44 bg-gradient-to-bl from-blue-600/15 via-indigo-600/10 to-transparent rounded-full blur-2xl pointer-events-none" />
 
       <div className="relative z-10 space-y-4">
-        
+
         {/* Mode Selector Tabs (Sign In vs Sign Up) */}
         <div className="grid grid-cols-2 p-1 bg-slate-950 rounded-2xl border border-slate-800">
           <button
             type="button"
             onClick={() => { setMode('signin'); setError(''); }}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              mode === 'signin'
+            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'signin'
                 ? 'bg-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
-            }`}
+              }`}
           >
             <LogIn className="w-3.5 h-3.5" />
             <span>Sign In to LMS</span>
@@ -265,11 +320,10 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
           <button
             type="button"
             onClick={() => { setMode('signup'); setError(''); }}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              mode === 'signup'
+            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${mode === 'signup'
                 ? 'bg-blue-600 text-white shadow-md'
                 : 'text-slate-400 hover:text-white'
-            }`}
+              }`}
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Join YARA Free</span>
@@ -282,8 +336,8 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
             <span>{mode === 'signin' ? 'Sign In to Your Learning Account' : 'Create Free Robotics Account'}</span>
           </h3>
           <p className="text-xs text-slate-400">
-            {mode === 'signin' 
-              ? 'Access interactive micro-modules, hardware quizzes, and certificates.' 
+            {mode === 'signin'
+              ? 'Access interactive micro-modules, hardware quizzes, and certificates.'
               : 'Join over 1,200 African students and teachers in hands-on STEM.'}
           </p>
         </div>
@@ -305,6 +359,52 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-3">
+          {mode === 'signin' && (
+            <div className="space-y-1.5 pb-1">
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Select Portal</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPortal('member')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${selectedPortal === 'member'
+                      ? 'bg-blue-600/20 border-blue-500 text-white shadow-xs'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                >
+                  <GraduationCap className={`w-3.5 h-3.5 mb-0.5 ${selectedPortal === 'member' ? 'text-blue-400' : 'text-slate-500'}`} />
+                  <div className="text-[11px] font-bold leading-tight">Member</div>
+                  <div className="text-[9px] text-slate-500">LMS</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedPortal('mentor')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${selectedPortal === 'mentor'
+                      ? 'bg-amber-600/20 border-amber-500 text-white shadow-xs'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                >
+                  <Award className={`w-3.5 h-3.5 mb-0.5 ${selectedPortal === 'mentor' ? 'text-amber-400' : 'text-slate-500'}`} />
+                  <div className="text-[11px] font-bold leading-tight">Mentor</div>
+                  <div className="text-[9px] text-slate-500">Stipends</div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedPortal('admin')}
+                  className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${selectedPortal === 'admin'
+                      ? 'bg-red-600/20 border-red-500 text-white shadow-xs'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
+                    }`}
+                >
+                  <ShieldCheck className={`w-3.5 h-3.5 mb-0.5 ${selectedPortal === 'admin' ? 'text-red-400' : 'text-slate-500'}`} />
+                  <div className="text-[11px] font-bold leading-tight">Admin</div>
+                  <div className="text-[9px] text-slate-500">Assigned</div>
+                </button>
+              </div>
+            </div>
+          )}
+
           {mode === 'signup' && (
             <div className="space-y-1">
               <label className="text-[11px] font-bold text-slate-300">Full Name</label>
@@ -413,11 +513,10 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
                 <button
                   type="button"
                   onClick={() => setRole('innovator')}
-                  className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    role === 'innovator'
+                  className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${role === 'innovator'
                       ? 'bg-blue-600/20 border-blue-500 text-blue-300'
                       : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Student Innovator</span>
@@ -425,11 +524,10 @@ export default function QuickAuthCard({ onGuestExplore }: QuickAuthCardProps) {
                 <button
                   type="button"
                   onClick={() => setRole('teacher')}
-                  className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    role === 'teacher'
+                  className={`py-2 px-3 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${role === 'teacher'
                       ? 'bg-emerald-600/20 border-emerald-500 text-emerald-300'
                       : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700'
-                  }`}
+                    }`}
                 >
                   <GraduationCap className="w-3.5 h-3.5" />
                   <span>Teacher / Patron</span>

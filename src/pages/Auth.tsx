@@ -20,6 +20,7 @@ import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 
 export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
+  const [selectedPortal, setSelectedPortal] = useState<'member' | 'admin' | 'mentor'>('member');
   const [loginMethod, setLoginMethod] = useState<'memberId' | 'email'>('memberId');
   const [memberId, setMemberId] = useState('');
   const [email, setEmail] = useState('');
@@ -109,14 +110,18 @@ export default function Auth() {
     const isAdmin = userRole === 'admin' ||
       userEmail === 'manongwasimbarashe394@gmail.com' ||
       userEmail === 'goyaracorp@gmail.com';
+    const isMentor = userRole === 'mentor' || isAdmin;
 
-    if (isAdmin) {
-      return <Navigate to="/admin" />;
+    if (selectedPortal === 'admin') {
+      if (isAdmin) return <Navigate to="/admin" />;
+    } else if (selectedPortal === 'mentor') {
+      if (isMentor) return <Navigate to="/mentor-dashboard" />;
+    } else {
+      if (isAdmin) return <Navigate to="/admin" />;
+      if (isMentor) return <Navigate to="/mentor-dashboard" />;
+      if (userRole === 'teacher') return <Navigate to="/educator-portal" />;
+      return <Navigate to="/learn" />;
     }
-    if (userRole === 'teacher') {
-      return <Navigate to="/educator-portal" />;
-    }
-    return <Navigate to="/learn" />;
   }
 
   const handleGoogleSignIn = async () => {
@@ -197,9 +202,34 @@ export default function Auth() {
           const isAdmin = userEmail === 'manongwasimbarashe394@gmail.com' ||
             userEmail === 'goyaracorp@gmail.com' ||
             resolvedRole === 'admin';
+          const isMentor = resolvedRole === 'mentor' || isAdmin;
 
+          // Enforce 3-Portal Authorization & Redirection
+          if (selectedPortal === 'admin') {
+            if (!isAdmin) {
+              await safeSignOut();
+              throw new Error('Access Denied: The Admin Portal is restricted to assigned YARA administrators only.');
+            }
+            navigate('/admin');
+            return;
+          }
+
+          if (selectedPortal === 'mentor') {
+            if (!isMentor) {
+              await safeSignOut();
+              throw new Error('Access Denied: Your account is not registered as a YARA Mentor. Please select the General Member Portal.');
+            }
+            navigate('/mentor-dashboard');
+            return;
+          }
+
+          // General Member Portal
           if (isAdmin) {
             navigate('/admin');
+            return;
+          }
+          if (isMentor) {
+            navigate('/mentor-dashboard');
             return;
           }
           if (resolvedRole === 'teacher' || signInData.user.user_metadata?.tier === 'T1') {
@@ -448,6 +478,65 @@ export default function Auth() {
             >
               {isLogin ? (
                 <div className="space-y-5">
+                  {/* 3 Dedicated Portals Selection */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                      Select Access Portal
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPortal('member')}
+                        className={cn(
+                          "p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between",
+                          selectedPortal === 'member'
+                            ? "bg-indigo-50/80 border-indigo-600 shadow-sm"
+                            : "bg-slate-50 border-slate-200 hover:border-slate-300"
+                        )}
+                      >
+                        <GraduationCap className={cn("w-5 h-5 mb-1", selectedPortal === 'member' ? "text-indigo-600" : "text-slate-500")} />
+                        <div>
+                          <div className={cn("text-xs font-bold", selectedPortal === 'member' ? "text-indigo-950" : "text-slate-700")}>General Member</div>
+                          <div className="text-[10px] text-slate-500 leading-tight">LMS & Academy</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPortal('mentor')}
+                        className={cn(
+                          "p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between",
+                          selectedPortal === 'mentor'
+                            ? "bg-amber-50/80 border-amber-600 shadow-sm"
+                            : "bg-slate-50 border-slate-200 hover:border-slate-300"
+                        )}
+                      >
+                        <Award className={cn("w-5 h-5 mb-1", selectedPortal === 'mentor' ? "text-amber-600" : "text-slate-500")} />
+                        <div>
+                          <div className={cn("text-xs font-bold", selectedPortal === 'mentor' ? "text-amber-950" : "text-slate-700")}>Mentor Portal</div>
+                          <div className="text-[10px] text-slate-500 leading-tight">Sessions & Stipends</div>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPortal('admin')}
+                        className={cn(
+                          "p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between",
+                          selectedPortal === 'admin'
+                            ? "bg-red-50/80 border-red-600 shadow-sm"
+                            : "bg-slate-50 border-slate-200 hover:border-slate-300"
+                        )}
+                      >
+                        <ShieldCheck className={cn("w-5 h-5 mb-1", selectedPortal === 'admin' ? "text-red-600" : "text-slate-500")} />
+                        <div>
+                          <div className={cn("text-xs font-bold", selectedPortal === 'admin' ? "text-red-950" : "text-slate-700")}>Admin Portal</div>
+                          <div className="text-[10px] text-slate-500 leading-tight">Assigned Admins</div>
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="flex items-center space-x-4 mb-2">
                     <button
                       type="button"
@@ -1012,9 +1101,9 @@ export default function Auth() {
               className="bg-white w-full max-w-md rounded-[2.5rem] p-10 text-center shadow-2xl"
             >
               <div className="w-20 h-20 rounded-full mx-auto mb-5 p-1 bg-gradient-to-tr from-indigo-500 to-amber-400 shadow-lg flex items-center justify-center">
-                <img 
-                  src="/assets/yara-circular-logo.png" 
-                  alt="YARA Logo" 
+                <img
+                  src="/assets/yara-circular-logo.png"
+                  alt="YARA Logo"
                   className="w-full h-full rounded-full object-contain bg-slate-950"
                 />
               </div>

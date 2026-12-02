@@ -33,6 +33,7 @@ import CertificateVerification from './pages/competition/CertificateVerification
 import ImpactAndFinancials from './pages/competition/ImpactAndFinancials';
 import SubscriptionLockoutView from './components/auth/SubscriptionLockoutView';
 import YaraLearning from './pages/YaraLearning';
+import MentorDashboard from './pages/MentorDashboard';
 import VerifyCertificate from './pages/VerifyCertificate';
 import Posts from './pages/Posts';
 import Chapters from './pages/Chapters';
@@ -127,6 +128,31 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+const MentorRoute = ({ children }: { children: React.ReactNode }) => {
+  const { user, profile, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-600 border-t-transparent" />
+      </div>
+    );
+  }
+
+  const isMentor = profile?.role === 'mentor' || 
+    profile?.role === 'admin' || 
+    user?.email === 'manongwasimbarashe394@gmail.com' || 
+    user?.email === 'goyaracorp@gmail.com' ||
+    profile?.email === 'manongwasimbarashe394@gmail.com' ||
+    profile?.email === 'goyaracorp@gmail.com';
+
+  if (!user || !isMentor) {
+    return <Navigate to="/learn" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 // Smart redirector unifying legacy /curriculum links into the unified YARA Robotics Academy
 const CurriculumRedirect: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -213,12 +239,6 @@ const AppContent = () => {
             <Route path="/training" element={<Navigate to="/learn?tab=robotics-training" replace />} />
             <Route path="/bootcamp" element={<Navigate to="/learn?tab=robotics-training&sub=programmes" replace />} />
             <Route path="/bootcamps" element={<Navigate to="/learn?tab=robotics-training&sub=programmes" replace />} />
-            <Route path="/learn" element={<YaraLearning />} />
-            <Route path="/learning" element={<YaraLearning />} />
-            <Route path="/learning/*" element={<YaraLearning />} />
-            <Route path="/lms" element={<YaraLearning />} />
-            <Route path="/academy" element={<YaraLearning />} />
-            <Route path="/courses" element={<YaraLearning />} />
             <Route path="/shop" element={<Shop />} />
             <Route path="/kits" element={<Shop />} />
             <Route path="/hardware" element={<Shop />} />
@@ -272,10 +292,11 @@ const AppContent = () => {
             <Route path="/dashboard" element={<Navigate to="/learn" replace />} />
 
             {/* Unified Learning Academy & Modules */}
+            <Route path="/learn" element={<YaraLearning />} />
             <Route path="/learning" element={<YaraLearning />} />
             <Route path="/learning/*" element={<YaraLearning />} />
-            <Route path="/lms" element={<Navigate to="/learning" replace />} />
-            <Route path="/academy" element={<Navigate to="/learning" replace />} />
+            <Route path="/lms" element={<Navigate to="/learn" replace />} />
+            <Route path="/academy" element={<Navigate to="/learn" replace />} />
             <Route path="/curriculum" element={<CurriculumRedirect />} />
             <Route path="/curriculum/*" element={<CurriculumRedirect />} />
             <Route path="/tracks" element={<CurriculumRedirect />} />
@@ -286,6 +307,7 @@ const AppContent = () => {
             {/* Innovation & Mentorship */}
             <Route path="/ideas" element={<Ideas />} />
             <Route path="/mentorship" element={<Mentorship />} />
+            <Route path="/mentor-dashboard" element={<MentorRoute><MentorDashboard /></MentorRoute>} />
             <Route path="/resources" element={<Navigate to="/learn?tab=resources" replace />} />
             <Route path="/shop" element={<Shop />} />
             <Route path="/kits" element={<Shop />} />
@@ -314,7 +336,6 @@ const AppContent = () => {
           {/* Catch-all redirect */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        <FriendlyPlatformGuide />
       </PortalProvider>
     </Router>
   );
@@ -338,7 +359,6 @@ export default function App() {
               Skip to main content
             </a>
             <AppContent />
-            <AccessibilityWidget />
             <ConfirmDialogHost />
           </AccessibilityProvider>
         </RuralAccessibilityProvider>

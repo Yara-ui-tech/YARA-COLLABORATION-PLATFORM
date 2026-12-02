@@ -125,19 +125,12 @@ export default function Home() {
           {/* Confident, High-Impact CTAs */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
             <Link
-              to="/learn?tab=robotics-training"
+              to="/learn"
               className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#00C6FF] to-[#1976D2] hover:from-[#1976D2] hover:to-[#0D47A1] text-white font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-cyan-500/25 flex items-center justify-center gap-2 group cursor-pointer"
             >
               <Bot className="w-4 h-4 text-white" />
-              <span>ROBOTICS TRAINING PROGRAMMES</span>
+              <span>ENTER ROBOTICS ACADEMY</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-            </Link>
-
-            <Link
-              to="/learn?tab=courses"
-              className="w-full sm:w-auto px-8 py-4 rounded-full bg-white text-slate-950 hover:bg-slate-200 font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-white/5 flex items-center justify-center gap-2 group cursor-pointer"
-            >
-              <span>EXPLORE COURSES</span>
             </Link>
 
             <Link
@@ -175,8 +168,8 @@ export default function Home() {
       {/* =========================================================================
           2. CORE ECOSYSTEM PILLARS (Clean, Architectural, Minimalist)
          ========================================================================= */}
-      <section className="py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           
           {/* Card 1: Academy */}
           <Link
@@ -222,29 +215,7 @@ export default function Home() {
             </div>
           </Link>
 
-          {/* Card 3: Mentorship */}
-          <Link
-            to="/mentorship"
-            className="group relative p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 hover:border-purple-500/60 hover:bg-slate-900 transition-all duration-300 flex flex-col justify-between space-y-8"
-          >
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
-                <Users className="w-5 h-5" />
-              </div>
-              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-purple-400 transition-colors">
-                Expert Mentorship
-              </h3>
-              <p className="text-xs text-slate-400 font-light leading-relaxed">
-                Connect directly with experienced robotics engineers, STEM instructors, and academic mentors for technical guidance.
-              </p>
-            </div>
-            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-purple-400 group-hover:gap-2.5 transition-all">
-              <span>Find Mentors</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </div>
-          </Link>
-
-          {/* Card 4: School Chapters */}
+          {/* Card 3: School Chapters */}
           <Link
             to="/chapters"
             className="group relative p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 hover:border-purple-500/60 hover:bg-slate-900 transition-all duration-300 flex flex-col justify-between space-y-8"
