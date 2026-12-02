@@ -54,6 +54,9 @@ export default function PublicFooter() {
               <Link to="/learn" className="text-slate-400 hover:text-white transition-colors py-1">
                 Robotics Academy
               </Link>
+              <Link to="/events/ai-for-educators" className="text-slate-400 hover:text-white transition-colors py-1">
+                AI for Educators Bootcamp
+              </Link>
               <Link to="/shop" className="text-slate-400 hover:text-white transition-colors py-1">
                 Hardware Shop
               </Link>
@@ -68,9 +71,6 @@ export default function PublicFooter() {
               </Link>
               <Link to="/verify-certificate" className="text-slate-400 hover:text-white transition-colors py-1">
                 Verify Certificate
-              </Link>
-              <Link to="/posts" className="text-slate-400 hover:text-white transition-colors py-1">
-                News &amp; Dispatches
               </Link>
               <Link to="/contact" className="text-slate-400 hover:text-white transition-colors py-1">
                 Contact Support

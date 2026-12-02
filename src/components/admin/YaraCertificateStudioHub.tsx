@@ -50,8 +50,11 @@ import {
 } from '../../services/yaraCertificateStudioService';
 import {
   getAllEventRegistrations,
-  updateIndividualRegistrationCertificate
+  unlockEducatorCertificate,
+  updateRegistrationStatus
 } from '../../services/eventRegistrationService';
+import { getAllUnifiedCertificates } from '../../services/greatLearningCertService';
+import { supabase } from '../../lib/supabase';
 import { YaraCertificateDesigner } from '../certificates/YaraCertificateDesigner';
 import { renderDesignDocumentToPdfBytes } from '../certificates/YaraVectorCertificateRenderer';
 import { createZipBlob } from '../../utils/zipBuilder';
@@ -101,27 +104,43 @@ export default function YaraCertificateStudioHub() {
     setTimeout(() => setNotice(null), 3500);
   };
 
+  const inferCategory = (text: string, fallback: CertificateCategoryId = 'general'): CertificateCategoryId => {
+    const t = (text || '').toLowerCase();
+    if (t.includes('educator') || t.includes('pedagogy') || t.includes('bootcamp') || t.includes('ai-edu') || t.includes('ai_edu') || t.includes('rag')) {
+      return 'ai-for-educators';
+    }
+    if (t.includes('robot') || t.includes('embedded') || t.includes('hardware')) return 'robotics-embedded';
+    if (t.includes('code') || t.includes('coding') || t.includes('program') || t.includes('python') || t.includes('software')) return 'coding-programming';
+    if (t.includes('comp') || t.includes('arena') || t.includes('championship')) return 'competitions-arena';
+    if (t.includes('capstone') || t.includes('project')) return 'capstone-projects';
+    if (t.includes('kid')) return 'yara-kids';
+    if (t.includes('mentor') || t.includes('leader')) return 'mentorship-leadership';
+    return fallback;
+  };
+
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [studioCerts, tplList, histLogs, eventRegs] = await Promise.all([
+      const [studioCerts, tplList, histLogs, eventRegs, accreditedRes, legacyCertsRes] = await Promise.all([
         listStudioCertificates(),
         listDesignerTemplates(),
         listVerificationHistory(),
-        getAllEventRegistrations().catch(() => [])
+        getAllEventRegistrations().catch(() => []),
+        supabase.from('yara_accredited_certificates').select('*').order('created_at', { ascending: false }).then(r => r.data || []).catch(() => []),
+        supabase.from('certificates').select('*').order('created_at', { ascending: false }).then(r => r.data || []).catch(() => [])
       ]);
 
-      // Merge existing Event Registrations (AI for Educators etc.) into the categorized unlock console
-      const existingNumbers = new Set(studioCerts.map(c => c.certificate_number.toUpperCase()));
-      const mappedRegs: YaraCertificateRecord[] = [];
+      const mergedByNum = new Map<string, YaraCertificateRecord>();
+      studioCerts.forEach(c => mergedByNum.set(c.certificate_number.toUpperCase(), c));
+
+      // 1. Merge Event Registrations (AI for Educators Bootcamp & all bootcamps)
       (eventRegs || []).forEach(reg => {
         const code = (reg.registration_code || reg.id).toUpperCase();
         const certNum = reg.certificate_number || `YARA-AI-EDU-2026-${code.replace('YARA-AI-', '')}`;
-        if (existingNumbers.has(certNum.toUpperCase())) return;
+        if (mergedByNum.has(certNum.toUpperCase())) return;
         const title = reg.certificate_title || reg.event_title || 'AI for Educators Masterclass & Pedagogy Accreditation';
-        const isRobotics = title.toLowerCase().includes('robot');
-        const cat: CertificateCategoryId = isRobotics ? 'robotics-embedded' : 'ai-for-educators';
-        mappedRegs.push({
+        const cat = inferCategory(`${reg.event_id || ''} ${title}`, 'ai-for-educators');
+        mergedByNum.set(certNum.toUpperCase(), {
           id: `reg_${reg.id}`,
           raw_id: reg.id,
           source: 'event_registration',
@@ -144,13 +163,93 @@ export default function YaraCertificateStudioHub() {
                 })
               : '20 September 2026'),
           status: 'valid',
-          is_unlocked: Boolean(reg.certificate_unlocked),
+          is_unlocked: Boolean(reg.certificate_unlocked && reg.approval_status === 'approved'),
           verification_url: buildOfficialVerificationUrl(certNum),
           created_at: reg.created_at || new Date().toISOString()
         });
       });
 
-      setCertificates([...studioCerts, ...mappedRegs]);
+      // 2. Merge Supabase yara_accredited_certificates (AI for Educators, RAG, Robotics, Coding)
+      (accreditedRes as any[]).forEach(ac => {
+        const certNum = String(ac.certificate_number || '').trim();
+        if (!certNum || mergedByNum.has(certNum.toUpperCase())) return;
+        const cat = inferCategory(
+          `${ac.certificate_type || ''} ${ac.course_category || ''} ${ac.course_title || ''} ${certNum}`,
+          'ai-for-educators'
+        );
+        mergedByNum.set(certNum.toUpperCase(), {
+          id: `acc_${ac.id || certNum}`,
+          raw_id: ac.id,
+          source: 'lms',
+          certificate_number: certNum,
+          recipient_name: ac.student_name || 'YARA Graduate',
+          recipient_email: ac.user_email || undefined,
+          programme: ac.course_title || 'AI for Educators Masterclass',
+          category: cat,
+          certificate_title: 'CERTIFICATE OF COMPLETION',
+          achievement: ac.grade || 'Distinction with Honors',
+          issue_date: ac.issue_date || '20 September 2026',
+          status: 'valid',
+          is_unlocked: true,
+          verification_url: buildOfficialVerificationUrl(certNum),
+          created_at: ac.created_at || new Date().toISOString()
+        });
+      });
+
+      // 3. Merge Supabase public.certificates (legacy & issued certificates)
+      (legacyCertsRes as any[]).forEach(lc => {
+        const certNum = String(lc.certificate_number || '').trim();
+        if (!certNum || mergedByNum.has(certNum.toUpperCase())) return;
+        const cat = inferCategory(`${lc.course_title || ''} ${certNum}`, 'general');
+        mergedByNum.set(certNum.toUpperCase(), {
+          id: `leg_${lc.id || certNum}`,
+          raw_id: lc.id,
+          source: 'lms',
+          certificate_number: certNum,
+          recipient_name: lc.student_name || lc.recipient_name || 'YARA Graduate',
+          recipient_email: lc.user_email || undefined,
+          programme: lc.course_title || 'YARA Accreditation Programme',
+          category: cat,
+          certificate_title: 'CERTIFICATE OF COMPLETION',
+          achievement: lc.grade || 'Distinction',
+          issue_date: lc.issue_date || (lc.issued_at ? new Date(lc.issued_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '20 September 2026'),
+          status: lc.is_valid === false ? 'revoked' : 'valid',
+          is_unlocked: true,
+          verification_url: buildOfficialVerificationUrl(certNum),
+          created_at: lc.created_at || new Date().toISOString()
+        });
+      });
+
+      // 4. Merge persisted local unified certificates
+      try {
+        getAllUnifiedCertificates().forEach(u => {
+          const certNum = (u.certificateNumber || '').trim();
+          if (!certNum || mergedByNum.has(certNum.toUpperCase())) return;
+          const cat = inferCategory(`${u.certificateType || ''} ${u.courseCategory || ''} ${u.courseTitle || ''} ${certNum}`, 'robotics-embedded');
+          mergedByNum.set(certNum.toUpperCase(), {
+            id: `uni_${u.id || certNum}`,
+            source: 'lms',
+            certificate_number: certNum,
+            recipient_name: u.studentName,
+            recipient_email: u.userEmail,
+            programme: u.courseTitle,
+            category: cat,
+            certificate_title: 'CERTIFICATE OF COMPLETION',
+            achievement: u.grade || 'Distinction',
+            issue_date: u.issueDate || '20 September 2026',
+            status: 'valid',
+            is_unlocked: true,
+            verification_url: buildOfficialVerificationUrl(certNum),
+            created_at: new Date().toISOString()
+          });
+        });
+      } catch {}
+
+      const allCombined = Array.from(mergedByNum.values()).sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+
+      setCertificates(allCombined);
       setTemplates(tplList);
       setLogs(histLogs);
     } finally {
@@ -201,11 +300,15 @@ export default function YaraCertificateStudioHub() {
   const handleToggleUnlock = async (cert: YaraCertificateRecord) => {
     const nextUnlocked = !cert.is_unlocked;
     if (cert.source === 'event_registration' && cert.raw_id) {
-      await updateIndividualRegistrationCertificate(
+      await unlockEducatorCertificate(
         cert.raw_id,
-        { certificate_unlocked: nextUnlocked },
-        adminEmail
+        nextUnlocked,
+        adminEmail,
+        cert.achievement || 'Distinction in Educational AI Pedagogy'
       );
+      if (nextUnlocked) {
+        await updateRegistrationStatus(cert.raw_id, 'verified', 'approved', adminEmail).catch(() => {});
+      }
     } else {
       await updateStudioCertificateFlags(cert.id, cert.certificate_number, {
         is_unlocked: nextUnlocked
@@ -230,11 +333,13 @@ export default function YaraCertificateStudioHub() {
     }
     for (const cert of lockedVisible) {
       if (cert.source === 'event_registration' && cert.raw_id) {
-        await updateIndividualRegistrationCertificate(
+        await unlockEducatorCertificate(
           cert.raw_id,
-          { certificate_unlocked: true },
-          adminEmail
+          true,
+          adminEmail,
+          cert.achievement || 'Distinction in Educational AI Pedagogy'
         );
+        await updateRegistrationStatus(cert.raw_id, 'verified', 'approved', adminEmail).catch(() => {});
       } else {
         await updateStudioCertificateFlags(cert.id, cert.certificate_number, {
           is_unlocked: true

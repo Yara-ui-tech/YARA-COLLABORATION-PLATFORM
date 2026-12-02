@@ -111,7 +111,7 @@ export default function Admin() {
 
   const getHubForTab = (tab: string): AdminHub => {
     if (['site_content', 'shop_manager', 'org_posts', 'impact_gallery', 'feedbacks_testimonials'].includes(tab)) return 'webpage';
-    if (['learning_academy', 'resources_media', 'yara_kids', 'brainstorming', 'curriculum', 'lms_evaluations'].includes(tab)) return 'lms';
+    if (['certificates_studio', 'learning_academy', 'resources_media', 'yara_kids', 'brainstorming', 'curriculum', 'lms_evaluations'].includes(tab)) return 'lms';
     if (['competitions', 'competition_teams', 'events', 'virtual_comp', 'yara_competition'].includes(tab)) return 'competitions';
     if (['event_registrations', 'members', 'chapters', 'admin_management', 'equity_inclusion'].includes(tab)) return 'members';
     return 'platform';

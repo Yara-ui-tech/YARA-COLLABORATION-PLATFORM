@@ -169,8 +169,6 @@ export const YaraAccreditedCertificateCanvas: React.FC<Props> = ({
         signatureUrl: data.signatureUrl || ASSETS.SIGNATURE_MANONGWA,
         issueDate: data.issueDate,
         verifyHeading: data.verifyHeading || 'VERIFY',
-        verifySubtext: data.verifySubtext || 'Scan the QR Code or visit',
-        verifyDisplayUrl: data.verifyDisplayUrl || 'yara.org/verify',
         verifySubtext: data.verifySubtext || 'Scan the QR Code or visit:',
         verifyDisplayUrl: data.verifyDisplayUrl || 'www.yaria.tech',
         hasPartner: data.hasPartner,

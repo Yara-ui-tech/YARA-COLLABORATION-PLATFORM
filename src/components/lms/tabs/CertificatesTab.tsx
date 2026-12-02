@@ -36,6 +36,15 @@ import { UnifiedCourse } from '../../../types/unifiedCourseTypes';
 import { useAuth } from '../../AuthContext';
 import { CertificateUnlockAdminManager } from '../../admin/CertificateUnlockAdminManager';
 import { GreatLearningCertificateModal } from '../GreatLearningCertificateModal';
+import EducatorCertificateModal from '../../events/EducatorCertificateModal';
+import {
+  getAllEventRegistrations,
+  buildEducatorCertificate
+} from '../../../services/eventRegistrationService';
+import { EducatorCertificateData } from '../../../types/eventRegistration';
+import { listStudioCertificates } from '../../../services/yaraCertificateStudioService';
+import { YaraCertificateRecord } from '../../../types/certificateDesigner';
+import { supabase } from '../../../lib/supabase';
 
 interface Props {
   userId: string;
@@ -73,6 +82,9 @@ export const CertificatesTab: React.FC<Props> = ({
   const [loading, setLoading] = useState(true);
   const [unifiedCerts, setUnifiedCerts] = useState<VerifiableGreatLearningCertificate[]>([]);
   const [programmingCerts, setProgrammingCerts] = useState<ProgrammingCertificate[]>([]);
+  const [educatorCerts, setEducatorCerts] = useState<EducatorCertificateData[]>([]);
+  const [studioCerts, setStudioCerts] = useState<YaraCertificateRecord[]>([]);
+  const [viewingEducatorCert, setViewingEducatorCert] = useState<EducatorCertificateData | null>(null);
   const [courses, setCourses] = useState<UnifiedCourse[]>([]);
   const [courseEligibilities, setCourseEligibilities] = useState<CourseEligibilityItem[]>([]);
 
@@ -90,9 +102,74 @@ export const CertificatesTab: React.FC<Props> = ({
   const loadData = async () => {
     setLoading(true);
     try {
-      // 1. Load Earned Certificates
-      const allUnified = getAllUnifiedCertificates().filter(c => c.userId === userId);
+      // 1. Load Earned Certificates (Local + Cloud Supabase + AI for Educators Bootcamp)
+      const allUnified = getAllUnifiedCertificates().filter(
+        c => c.userId === userId || (userEmail && c.userEmail?.toLowerCase() === userEmail.toLowerCase())
+      );
+
+      // Also pull cloud yara_accredited_certificates for this user
+      try {
+        const cleanEmail = (userEmail || '').trim().toLowerCase();
+        const { data: cloudAcc } = await supabase
+          .from('yara_accredited_certificates')
+          .select('*')
+          .or(`user_id.eq.${userId}${cleanEmail ? `,user_email.ilike.${cleanEmail}` : ''}`);
+        if (cloudAcc && cloudAcc.length > 0) {
+          cloudAcc.forEach((row: any) => {
+            if (!allUnified.some(u => u.certificateNumber?.toUpperCase() === String(row.certificate_number || '').toUpperCase())) {
+              allUnified.push({
+                id: row.id || `acc_${row.certificate_number}`,
+                certificateNumber: row.certificate_number,
+                userId: row.user_id || userId,
+                studentName: row.student_name || studentName,
+                userEmail: row.user_email || userEmail,
+                courseId: row.course_id || 'ai-for-educators',
+                courseTitle: row.course_title || 'AI for Educators Masterclass',
+                courseCategory: row.course_category || 'AI for Educators',
+                grade: row.grade || 'Distinction',
+                score: row.score || 95,
+                issueDate: row.issue_date || '20 September 2026',
+                verificationUrl: `https://www.yaria.tech/verify/${encodeURIComponent(row.certificate_number)}`,
+                skillsAcquired: [],
+                instructorName: 'Mr. S.O. Manongwa',
+                instructorTitle: 'Founder & Lead Instructor',
+                coSignerName: 'Ms. A.M. Chiambiro',
+                coSignerTitle: 'Regional President',
+                credentialType: 'educator'
+              });
+            }
+          });
+        }
+      } catch {}
       setUnifiedCerts(allUnified);
+
+      // Load AI for Educators Bootcamp Certificates (event_registrations)
+      try {
+        const cleanEmail = (userEmail || '').trim().toLowerCase();
+        const cleanName = (studentName || '').trim().toLowerCase();
+        const allRegs = await getAllEventRegistrations();
+        const matchingRegs = (allRegs || []).filter(reg => {
+          const emailMatch = cleanEmail && reg.email?.trim().toLowerCase() === cleanEmail;
+          const uidMatch = userId && reg.user_id === userId;
+          const nameMatch = cleanName && reg.full_name?.trim().toLowerCase() === cleanName;
+          return isAdmin ? true : (emailMatch || uidMatch || nameMatch);
+        });
+        setEducatorCerts(matchingRegs.map(r => buildEducatorCertificate(r)));
+      } catch {}
+
+      // Load Studio-issued certificates for this user
+      try {
+        const cleanEmail = (userEmail || '').trim().toLowerCase();
+        const cleanName = (studentName || '').trim().toLowerCase();
+        const allStudio = await listStudioCertificates();
+        const mine = allStudio.filter(c => {
+          if (isAdmin) return true;
+          const emailMatch = cleanEmail && c.recipient_email?.trim().toLowerCase() === cleanEmail;
+          const nameMatch = cleanName && c.recipient_name?.trim().toLowerCase() === cleanName;
+          return emailMatch || nameMatch;
+        });
+        setStudioCerts(mine);
+      } catch {}
 
       const progCerts = getAllUserProgrammingCertificates(userId);
       setProgrammingCerts(progCerts);
@@ -200,8 +277,8 @@ export const CertificatesTab: React.FC<Props> = ({
     setModalCourseTitle(title);
   };
 
-  const totalEarned = unifiedCerts.length + programmingCerts.length;
-  const hasPublishedCourses = courses.length > 0;
+  const totalEarned = unifiedCerts.length + programmingCerts.length + educatorCerts.filter(c => c.status !== 'locked').length + studioCerts.filter(c => c.is_unlocked && c.status === 'valid').length;
+  const hasPublishedCourses = courses.length > 0 || educatorCerts.length > 0 || studioCerts.length > 0;
 
   return (
     <div className="space-y-6 pb-12">
@@ -247,6 +324,132 @@ export const CertificatesTab: React.FC<Props> = ({
           </div>
         </div>
       </div>
+
+      {/* AI for Educators Bootcamp & Studio Issued Certificates */}
+      {!loading && (educatorCerts.length > 0 || studioCerts.length > 0) && (
+        <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                AI for Educators Bootcamp &amp; Accredited Credentials
+              </span>
+              <h2 className="text-lg font-black text-slate-900 mt-1">
+                Bootcamp &amp; Issued Certificates ({educatorCerts.length + studioCerts.length})
+              </h2>
+            </div>
+            <a
+              href="/events/ai-for-educators"
+              className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"
+            >
+              <span>AI for Educators Bootcamp Portal</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {educatorCerts.map(ec => (
+              <div
+                key={ec.certificate_number}
+                className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-black text-[#06143F]">
+                      {ec.certificate_number}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        ec.status === 'locked'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {ec.status === 'locked' ? 'Pending Unlock' : 'Verified & Unlocked'}
+                    </span>
+                  </div>
+                  <div className="font-black text-slate-900 text-sm">{ec.recipient_name}</div>
+                  <div className="text-xs text-slate-600 font-semibold">
+                    {ec.certificate_subtitle || ec.event_title || 'AI for Educators Masterclass & Pedagogy Accreditation'}
+                  </div>
+                  <div className="text-[11px] text-blue-700 font-bold">
+                    {ec.grade || 'Distinction in Educational AI Pedagogy'}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70">
+                  <button
+                    type="button"
+                    onClick={() => setViewingEducatorCert(ec)}
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#06143F] hover:bg-[#073B91] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-300" />
+                    <span>{ec.status === 'locked' && !isAdmin ? 'Check Status' : 'View & Download Certificate'}</span>
+                  </button>
+                  <a
+                    href={`/verify/${encodeURIComponent(ec.certificate_number)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold"
+                    title="Open public verification page"
+                  >
+                    Verify
+                  </a>
+                </div>
+              </div>
+            ))}
+
+            {studioCerts.map(sc => (
+              <div
+                key={sc.id}
+                className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-black text-[#06143F]">
+                      {sc.certificate_number}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                        !sc.is_unlocked
+                          ? 'bg-amber-100 text-amber-800'
+                          : sc.status === 'revoked'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {!sc.is_unlocked ? 'Pending Unlock' : sc.status}
+                    </span>
+                  </div>
+                  <div className="font-black text-slate-900 text-sm">{sc.recipient_name}</div>
+                  <div className="text-xs text-slate-600 font-semibold">{sc.programme}</div>
+                  <div className="text-[11px] text-blue-700 font-bold">{sc.achievement}</div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70">
+                  <a
+                    href={`/verify/${encodeURIComponent(sc.certificate_number)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-2 px-3 rounded-xl bg-[#06143F] hover:bg-[#073B91] text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Award className="w-3.5 h-3.5 text-amber-300" />
+                    <span>View &amp; Download Certificate</span>
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {viewingEducatorCert && (
+        <EducatorCertificateModal
+          isOpen={Boolean(viewingEducatorCert)}
+          onClose={() => setViewingEducatorCert(null)}
+          certificateData={viewingEducatorCert}
+          isAdmin={isAdmin}
+        />
+      )}
 
       {loading ? (
         <div className="bg-white border border-slate-200 rounded-3xl p-16 text-center shadow-xs">
