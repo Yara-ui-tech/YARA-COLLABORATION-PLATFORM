@@ -11,6 +11,7 @@ export const ASSETS = {
   LOGO_PLACEHOLDER: '/assets/placeholders/logo.svg',
   OFFICIAL_GOLD_SEAL: '/assets/yara-official-gold-seal.png',
   EDUCATOR_SEAL: '/assets/yara-official-gold-seal.png',
+  CUT_LOGO: '/assets/logo-cut.jpg',
   
   // Auth Page
   AUTH_HERO_BG: '/assets/academy-group-yellow.jpg',
