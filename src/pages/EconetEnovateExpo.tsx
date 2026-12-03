@@ -95,14 +95,14 @@ export default function EconetEnovateExpo() {
       // Build matching verifiable certificate record in YARA registry (www.yaria.tech/verify/<ID>)
       const certDesign = createDefaultYaraDesign({
         category: 'competitions-arena',
-        certificateTitle: 'CERTIFICATE OF ACCREDITATION',
-        programmeSubtitle: 'ECONET E-NOVATE EXPO — 2026 EDITION (HICC, HARARE)',
+        certificateTitle: 'YARA REPRESENTATIVE TAG',
+        programmeSubtitle: 'ECONET E-NOVATE EXPO 2026',
         recipientName: cleanName,
         institution: 'Young Africans Robotics Association (YARA)',
-        province: 'HICC, Harare • 8–9 December 2026',
-        achievement: `Accredited YARA Delegate — ${cleanRole}`,
+        province: '',
+        achievement: `Attended Econet E-Novate Expo 2026 Representing YARA — ${cleanRole}`,
         certificateNumber: accreditationId,
-        issueDate: '8–9 December 2026',
+        issueDate: '2026',
         hideInstitution: false
       });
 
@@ -111,12 +111,12 @@ export default function EconetEnovateExpo() {
         recipient_name: cleanName,
         recipient_email: email.trim() || undefined,
         institution: 'Young Africans Robotics Association (YARA)',
-        province: 'HICC, Harare',
-        programme: 'Econet E-Novate Expo — 2026 Edition (Representing YARA)',
+        province: '',
+        programme: 'Econet E-Novate Expo 2026 — Representing YARA',
         category: 'competitions-arena',
-        certificate_title: 'CERTIFICATE OF ACCREDITATION',
+        certificate_title: 'YARA REPRESENTATIVE TAG',
         achievement: `Attended Econet E-Novate Expo 2026 Representing YARA (${cleanRole})`,
-        issue_date: '8–9 December 2026',
+        issue_date: '2026',
         status: 'valid',
         is_unlocked: true,
         design_json: certDesign
@@ -163,8 +163,8 @@ export default function EconetEnovateExpo() {
 
   const handleShareWhatsApp = () => {
     const text = generatedTag
-      ? `I'm attending the ECONET E-NOVATE EXPO 2026 (8–9 December 2026, HICC Harare) proudly representing the Young Africans Robotics Association (YARA)! 🤖🇿🇼\n\nVerify my YARA Delegate Tag: https://www.yaria.tech/verify/${generatedTag.accreditationId}\n\nRegister FREE for the Expo here: ${ECONET_EXPO_REGISTER_URL}\nGet your YARA Delegate Tag: https://www.yaria.tech/econet-expo`
-      : `Join the Young Africans Robotics Association (YARA) at the ECONET E-NOVATE EXPO 2026 (8–9 December 2026, HICC Harare)! 🤖🇿🇼\n\nRegister FREE at: ${ECONET_EXPO_REGISTER_URL}\nClaim your official YARA Delegate Tag: https://www.yaria.tech/econet-expo`;
+      ? `I represented the Young Africans Robotics Association (YARA) at the Econet E-Novate Expo 2026! 🤖🇿🇼\n\nVerify my official YARA Representative Tag: https://www.yaria.tech/verify/${generatedTag.accreditationId}\n\nJoin YARA & explore robotics, AI, and certified online courses: https://www.yaria.tech`
+      : `Join the Young Africans Robotics Association (YARA) at the Econet E-Novate Expo 2026! 🤖🇿🇼\n\nRegister FREE for the Expo: ${ECONET_EXPO_REGISTER_URL}\nClaim your official YARA Representative Tag: https://www.yaria.tech/econet-expo`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -406,7 +406,7 @@ export default function EconetEnovateExpo() {
                     : 'Live YARA × Econet Expo Tag Preview'}
                 </span>
               </span>
-              <span className="text-[11px] text-slate-400">1080 × 1080 Social &amp; Print Ready</span>
+              <span className="text-[11px] text-slate-400">Certificate-Style A4 Landscape • Share &amp; Print Ready</span>
             </div>
 
             <div className="p-2 sm:p-3 rounded-3xl bg-[#06143F] border-2 border-[#D9A52B]/50 shadow-2xl">

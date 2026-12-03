@@ -3,11 +3,6 @@ import { jsPDF } from 'jspdf';
 import { ASSETS } from '../../constants/assets';
 import { useQrCode } from '../../utils/qrCodeHelper';
 import { buildOfficialVerificationUrl } from '../../services/yaraCertificateStudioService';
-import {
-  ECONET_EXPO_DATES_LABEL,
-  ECONET_EXPO_REGISTER_DISPLAY,
-  ECONET_EXPO_VENUE
-} from '../../utils/econetExpoCampaign';
 
 export interface YaraEconetDelegateTagData {
   fullName: string;
@@ -39,10 +34,14 @@ async function fetchAsBase64(url: string): Promise<string> {
   }
 }
 
-async function renderTagSvgToCanvas(svgEl: SVGSVGElement, size = 1600): Promise<HTMLCanvasElement> {
+async function renderTagSvgToCanvas(
+  svgEl: SVGSVGElement,
+  width = 2480,
+  height = 1754
+): Promise<HTMLCanvasElement> {
   const clone = svgEl.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute('width', String(size));
-  clone.setAttribute('height', String(size));
+  clone.setAttribute('width', String(width));
+  clone.setAttribute('height', String(height));
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
 
   const imgs = Array.from(clone.querySelectorAll('image'));
@@ -71,12 +70,12 @@ async function renderTagSvgToCanvas(svgEl: SVGSVGElement, size = 1600): Promise<
     });
 
     const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#03081C';
-    ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(image, 0, 0, size, size);
+    ctx.fillStyle = '#FCFCFD';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(image, 0, 0, width, height);
     return canvas;
   } finally {
     URL.revokeObjectURL(blobUrl);
@@ -87,7 +86,7 @@ export async function downloadDelegateTagPng(
   svgEl: SVGSVGElement,
   filename: string
 ): Promise<void> {
-  const canvas = await renderTagSvgToCanvas(svgEl, 1620);
+  const canvas = await renderTagSvgToCanvas(svgEl, 2480, 1754);
   const url = canvas.toDataURL('image/png');
   const a = document.createElement('a');
   a.href = url;
@@ -101,28 +100,25 @@ export async function downloadDelegateTagPdf(
   svgEl: SVGSVGElement,
   filename: string
 ): Promise<void> {
-  const canvas = await renderTagSvgToCanvas(svgEl, 1620);
+  const canvas = await renderTagSvgToCanvas(svgEl, 2480, 1754);
   const imgData = canvas.toDataURL('image/jpeg', 0.96);
   const pdf = new jsPDF({
-    orientation: 'portrait',
+    orientation: 'landscape',
     unit: 'mm',
-    format: [210, 210]
+    format: 'a4'
   });
-  pdf.addImage(imgData, 'JPEG', 0, 0, 210, 210, undefined, 'FAST');
+  pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210, undefined, 'FAST');
   pdf.save(filename.endsWith('.pdf') ? filename : `${filename}.pdf`);
 }
 
-/**
- * December 2026 calendar grid:
- * 1 Dec 2026 is a Tuesday (index 2 in Sun..Sat).
- */
-const DEC_2026_WEEKS: Array<Array<number | null>> = [
-  [null, null, 1, 2, 3, 4, 5],
-  [6, 7, 8, 9, 10, 11, 12],
-  [13, 14, 15, 16, 17, 18, 19],
-  [20, 21, 22, 23, 24, 25, 26],
-  [27, 28, 29, 30, 31, null, null]
-];
+function getAutoFittedNameSize(name: string): number {
+  const len = name.length;
+  if (len <= 18) return 64;
+  if (len <= 24) return 56;
+  if (len <= 30) return 48;
+  if (len <= 38) return 40;
+  return 34;
+}
 
 export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
   data,
@@ -134,444 +130,448 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
 
   const verifyUrl = buildOfficialVerificationUrl(data.accreditationId);
   const qrDataUrl = useQrCode(verifyUrl, {
-    width: 220,
+    width: 240,
     darkColor: '#06143F',
     lightColor: '#FFFFFF'
   });
 
-  const displayName = (data.fullName || 'YARA Delegate Name').trim();
-  const displayRole = (data.roleTitle || 'Official YARA Member & Delegate').trim();
+  const displayName = (data.fullName || 'Your Full Name').trim();
+  const displayRole = (data.roleTitle || 'Official YARA Representative').trim();
+  const nameFontSize = getAutoFittedNameSize(displayName);
+  const badgeText = data.memberId
+    ? `${displayRole}  •  ID: ${data.memberId}`
+    : displayRole;
+  const badgeWidth = Math.min(760, Math.max(360, badgeText.length * 10.5 + 80));
 
   return (
     <svg
       ref={activeRef}
-      viewBox="0 0 1080 1080"
-      className={`w-full h-auto block select-none rounded-2xl shadow-2xl ${className}`}
+      viewBox="0 0 1400 990"
+      className={`w-full h-auto block select-none rounded-xl shadow-2xl ${className}`}
       xmlns="http://www.w3.org/2000/svg"
     >
       <defs>
-        {/* Stage Ambient Gradients */}
-        <radialGradient id="stageGlowBlue" cx="50%" cy="22%" r="65%">
-          <stop offset="0%" stopColor="#1245B5" stopOpacity="0.65" />
-          <stop offset="55%" stopColor="#06143F" stopOpacity="0.92" />
-          <stop offset="100%" stopColor="#020617" stopOpacity="1" />
-        </radialGradient>
-        <radialGradient id="stageGlowRedLeft" cx="10%" cy="32%" r="40%">
-          <stop offset="0%" stopColor="#E51937" stopOpacity="0.38" />
-          <stop offset="100%" stopColor="#E51937" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="stageGlowRedRight" cx="92%" cy="68%" r="42%">
-          <stop offset="0%" stopColor="#E51937" stopOpacity="0.34" />
-          <stop offset="100%" stopColor="#E51937" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="chromeTextGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="48%" stopColor="#E2ECFF" />
-          <stop offset="52%" stopColor="#B4C9EE" />
-          <stop offset="100%" stopColor="#FFFFFF" />
-        </linearGradient>
-        <linearGradient id="econetRedGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#B80D27" />
-          <stop offset="50%" stopColor="#EE1E3A" />
-          <stop offset="100%" stopColor="#B80D27" />
-        </linearGradient>
-        <linearGradient id="attendingBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#0B3E9E" />
-          <stop offset="50%" stopColor="#1B6EF3" />
-          <stop offset="100%" stopColor="#09296B" />
-        </linearGradient>
-        <linearGradient id="yaraGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        {/* Corporate Metallic Gold & Navy Gradients */}
+        <linearGradient id="expoCertGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stopColor="#B88318" />
-          <stop offset="50%" stopColor="#F5D77B" />
-          <stop offset="100%" stopColor="#D9A52B" />
+          <stop offset="35%" stopColor="#F5D77B" />
+          <stop offset="65%" stopColor="#D9A52B" />
+          <stop offset="100%" stopColor="#B88318" />
         </linearGradient>
-        <linearGradient id="calendarCardGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#111C38" />
-          <stop offset="100%" stopColor="#060D21" />
+        <linearGradient id="expoCertNavyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#06143F" />
+          <stop offset="55%" stopColor="#073B91" />
+          <stop offset="100%" stopColor="#06143F" />
         </linearGradient>
-        <filter id="blueGlow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#258BE8" floodOpacity="0.75" />
-        </filter>
-        <filter id="redGlow" x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="0" stdDeviation="10" floodColor="#E51937" floodOpacity="0.8" />
-        </filter>
-        <clipPath id="yaraBadgeLogoClip">
-          <circle cx="140" cy="112" r="44" />
+        <linearGradient id="expoRibbonBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#06143F" />
+          <stop offset="60%" stopColor="#0B47B0" />
+          <stop offset="100%" stopColor="#258BE8" />
+        </linearGradient>
+
+        {/* Subtle Repeating YARA Microtext Security Watermark */}
+        <pattern
+          id="yaraExpoMicroWatermark"
+          width="320"
+          height="54"
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(-14)"
+        >
+          <text
+            x="0"
+            y="24"
+            fill="#258BE8"
+            fillOpacity="0.065"
+            fontSize="11"
+            fontWeight="700"
+            letterSpacing="2.2"
+            fontFamily="'Inter', Arial, sans-serif"
+          >
+            YARA  •  INNOVATE. EDUCATE. EMPOWER.
+          </text>
+          <text
+            x="110"
+            y="50"
+            fill="#073B91"
+            fillOpacity="0.05"
+            fontSize="10"
+            fontWeight="600"
+            letterSpacing="2"
+            fontFamily="'Inter', Arial, sans-serif"
+          >
+            YOUNG AFRICANS ROBOTICS ASSOCIATION
+          </text>
+        </pattern>
+
+        {/* Circular Clips for Official Logo & Gold Seal */}
+        <clipPath id="expoTagLogoClip">
+          <circle cx="220" cy="158" r="64" />
+        </clipPath>
+        <clipPath id="expoTagSealClip">
+          <circle cx="242" cy="828" r="70" />
         </clipPath>
       </defs>
 
-      {/* 1. STAGE BACKGROUND & NEON LIGHT BEAMS */}
-      <rect x="0" y="0" width="1080" height="1080" fill="url(#stageGlowBlue)" />
-      <rect x="0" y="0" width="1080" height="1080" fill="url(#stageGlowRedLeft)" />
-      <rect x="0" y="0" width="1080" height="1080" fill="url(#stageGlowRedRight)" />
+      {/* 1. CLEAN OFF-WHITE CERTIFICATE BASE + SECURITY WATERMARK */}
+      <rect x="0" y="0" width="1400" height="990" fill="#FCFCFD" />
+      <rect x="44" y="44" width="1312" height="902" fill="url(#yaraExpoMicroWatermark)" />
 
-      {/* Subtle Arena Light Streaks */}
-      <g opacity="0.16">
-        <polygon points="0,120 260,300 220,340 0,210" fill="#E51937" />
-        <polygon points="1080,140 810,330 845,365 1080,220" fill="#258BE8" />
-        <rect x="40" y="250" width="6" height="360" rx="3" fill="#258BE8" />
-        <rect x="1034" y="250" width="6" height="360" rx="3" fill="#E51937" />
+      {/* Subtle Guilloché Wave Accents */}
+      <g fill="none" stroke="#258BE8" strokeOpacity="0.08" strokeWidth="1.2">
+        <path d="M 48,320 Q 170,220 260,360 T 420,280" />
+        <path d="M 48,345 Q 185,245 275,385 T 435,305" />
+        <path d="M 1352,660 Q 1230,560 1140,700 T 980,620" />
+        <path d="M 1352,685 Q 1215,585 1125,725 T 965,645" />
       </g>
 
-      {/* Reflective Exhibition Table Floor */}
-      <rect x="0" y="885" width="1080" height="195" fill="#040A1C" opacity="0.92" />
-      <line x1="0" y1="885" x2="1080" y2="885" stroke="#258BE8" strokeOpacity="0.35" strokeWidth="2" />
+      {/* 2. PRESTIGIOUS NAVY & METALLIC GOLD OUTER BORDERS */}
+      <rect
+        x="18"
+        y="18"
+        width="1364"
+        height="954"
+        fill="none"
+        stroke="#06143F"
+        strokeWidth="14"
+      />
+      <rect
+        x="34"
+        y="34"
+        width="1332"
+        height="922"
+        fill="none"
+        stroke="url(#expoCertGoldGrad)"
+        strokeWidth="4"
+      />
+      <rect
+        x="46"
+        y="46"
+        width="1308"
+        height="898"
+        fill="none"
+        stroke="#06143F"
+        strokeOpacity="0.22"
+        strokeWidth="1.2"
+      />
 
-      {/* 2. TOP OFFICIAL YARA REPRESENTATION RIBBON + METALLIC ECONET E-NOVATE TITLE */}
-      {/* Official YARA Emblem Top-Left */}
+      {/* 3. SWEEPING GOLD & NAVY CORNER RIBBONS */}
+      {/* Top-Left Corner Ribbon */}
       <g>
-        <circle cx="140" cy="112" r="48" fill="#06143F" stroke="url(#yaraGoldGrad)" strokeWidth="3.5" />
+        <path d="M 18,18 L 285,18 Q 165,78 18,225 Z" fill="url(#expoRibbonBlue)" />
+        <path d="M 18,225 Q 165,78 285,18 L 312,18 Q 176,94 18,256 Z" fill="url(#expoCertGoldGrad)" />
+      </g>
+      {/* Bottom-Right Corner Ribbon */}
+      <g>
+        <path d="M 1382,972 L 1115,972 Q 1235,912 1382,765 Z" fill="url(#expoRibbonBlue)" />
+        <path d="M 1382,765 Q 1235,912 1115,972 L 1088,972 Q 1224,896 1382,734 Z" fill="url(#expoCertGoldGrad)" />
+      </g>
+
+      {/* 4. OFFICIAL YARA HEADER (LOGO + ORGANISATION NAME & SLOGAN) */}
+      <g>
+        <circle cx="220" cy="158" r="68" fill="#06143F" stroke="url(#expoCertGoldGrad)" strokeWidth="4" />
         <image
           href={ASSETS.LOGO}
-          x="80"
-          y="52"
-          width="120"
-          height="120"
+          x="150"
+          y="88"
+          width="140"
+          height="140"
           preserveAspectRatio="xMidYMid slice"
-          clipPath="url(#yaraBadgeLogoClip)"
-        />
-      </g>
-
-      {/* Top-Right YARA Member Tag Pill */}
-      <g>
-        <rect x="748" y="80" width="248" height="62" rx="16" fill="#06143F" stroke="url(#yaraGoldGrad)" strokeWidth="2.5" />
-        <text x="872" y="106" textAnchor="middle" fill="#F5D77B" fontSize="13" fontWeight="900" letterSpacing="2" fontFamily="'Inter', Arial, sans-serif">
-          OFFICIAL YARA TAG
-        </text>
-        <text x="872" y="128" textAnchor="middle" fill="#FFFFFF" fontSize="13.5" fontWeight="800" fontFamily="Consolas, monospace">
-          {data.accreditationId}
-        </text>
-      </g>
-
-      {/* Metallic ECONET E-NOVATE EXPO Header */}
-      <g filter="url(#blueGlow)">
-        <text
-          x="472"
-          y="112"
-          textAnchor="middle"
-          fill="url(#chromeTextGrad)"
-          stroke="#0A3A9C"
-          strokeWidth="3"
-          paintOrder="stroke"
-          fontSize="68"
-          fontWeight="900"
-          letterSpacing="3"
-          fontFamily="'Inter', 'Arial Black', sans-serif"
-        >
-          ECONET
-        </text>
-        <text
-          x="540"
-          y="186"
-          textAnchor="middle"
-          fill="url(#chromeTextGrad)"
-          stroke="#0A3A9C"
-          strokeWidth="3.5"
-          paintOrder="stroke"
-          fontSize="74"
-          fontWeight="900"
-          letterSpacing="2.5"
-          fontFamily="'Inter', 'Arial Black', sans-serif"
-        >
-          E-NOVATE EXPO
-        </text>
-      </g>
-
-      {/* 3. CENTERPIECE DESK CALENDAR CARD (DECEMBER 2026 — 8 & 9 HIGHLIGHTED) */}
-      <g>
-        {/* Desk Stand Shadow */}
-        <ellipse cx="540" cy="872" rx="430" ry="26" fill="#000000" opacity="0.55" />
-
-        {/* Main Sleek Calendar Panel */}
-        <rect
-          x="130"
-          y="218"
-          width="820"
-          height="642"
-          rx="30"
-          fill="url(#calendarCardGrad)"
-          stroke="#2A4A8A"
-          strokeWidth="3"
-        />
-        <rect
-          x="140"
-          y="228"
-          width="800"
-          height="622"
-          rx="24"
-          fill="none"
-          stroke="#FFFFFF"
-          strokeOpacity="0.08"
-          strokeWidth="1.5"
+          clipPath="url(#expoTagLogoClip)"
         />
 
-        {/* Month Heading */}
-        <text
-          x="540"
-          y="296"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          fontSize="44"
-          fontWeight="900"
-          letterSpacing="3"
-          fontFamily="'Inter', Arial, sans-serif"
-        >
-          DECEMBER <tspan fill="#F5D77B" fontWeight="400">2026</tspan>
-        </text>
-
-        {/* Weekday Headers */}
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, idx) => (
-          <text
-            key={day}
-            x={216 + idx * 108}
-            y="340"
-            textAnchor="middle"
-            fill="#94A3B8"
-            fontSize="20"
-            fontWeight="600"
-            fontFamily="'Inter', Arial, sans-serif"
-          >
-            {day}
-          </text>
-        ))}
-
-        {/* Calendar Dates Grid */}
-        {DEC_2026_WEEKS.map((week, rIdx) =>
-          week.map((day, cIdx) => {
-            if (!day) return null;
-            const cx = 216 + cIdx * 108;
-            const cy = 386 + rIdx * 48;
-            const isExpoDay = day === 8 || day === 9;
-            return (
-              <g key={`${rIdx}-${cIdx}`}>
-                {isExpoDay && (
-                  <rect
-                    x={cx - 38}
-                    y={cy - 28}
-                    width="76"
-                    height="40"
-                    rx="12"
-                    fill="url(#econetRedGrad)"
-                    stroke="#60A5FA"
-                    strokeWidth="2.5"
-                    filter="url(#redGlow)"
-                  />
-                )}
-                <text
-                  x={cx}
-                  y={cy}
-                  textAnchor="middle"
-                  fill={isExpoDay ? '#FFFFFF' : '#E2E8F0'}
-                  fontSize={isExpoDay ? '26' : '22'}
-                  fontWeight={isExpoDay ? '900' : '600'}
-                  fontFamily="'Inter', Arial, sans-serif"
-                >
-                  {day}
-                </text>
-              </g>
-            );
-          })
-        )}
-
-        {/* 4. GLOWING "I'M ATTENDING" ATTENDEE & YARA ACCREDITATION PLATE */}
-        <g filter="url(#blueGlow)">
-          <rect
-            x="176"
-            y="608"
-            width="728"
-            height="218"
-            rx="22"
-            fill="url(#attendingBlueGrad)"
-            stroke="#60A5FA"
-            strokeWidth="3"
-          />
-        </g>
+        {/* Gold Vertical Divider */}
+        <line x1="312" y1="106" x2="312" y2="210" stroke="url(#expoCertGoldGrad)" strokeWidth="3" />
 
         <text
-          x="540"
-          y="654"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          fontSize="31"
-          fontWeight="900"
-          letterSpacing="3.5"
-          fontFamily="'Inter', Arial, sans-serif"
-        >
-          I&apos;M ATTENDING
-        </text>
-
-        {/* Crisp Luminous White Nameplate + QR Code */}
-        <rect
-          x="194"
-          y="672"
-          width="692"
-          height="138"
-          rx="16"
-          fill="#FCFCFD"
-        />
-
-        {/* Left Side of Nameplate: Attendee Name + YARA Accreditation (Auto-sized so long names never overlap QR) */}
-        <text
-          x="218"
-          y="714"
+          x="342"
+          y="150"
           textAnchor="start"
           fill="#06143F"
-          fontSize={
-            displayName.length > 34
-              ? '19'
-              : displayName.length > 26
-              ? '23'
-              : displayName.length > 20
-              ? '26'
-              : '30'
-          }
+          fontSize="31"
           fontWeight="900"
+          letterSpacing="1.4"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          {displayName}
+          YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)
         </text>
-
-        {/* YARA Gold Accreditation Badge */}
-        <rect x="218" y="728" width="388" height="30" rx="15" fill="#06143F" stroke="#D9A52B" strokeWidth="1.8" />
         <text
-          x="412"
-          y="748"
-          textAnchor="middle"
-          fill="#F5D77B"
-          fontSize="13.5"
+          x="342"
+          y="186"
+          textAnchor="start"
+          fill="#073B91"
+          fontSize="16"
           fontWeight="800"
-          letterSpacing="0.8"
+          letterSpacing="5.5"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          REPRESENTING YOUNG AFRICANS ROBOTICS ASSOCIATION
+          INNOVATE  •  EDUCATE  •  EMPOWER
         </text>
-
-        <text
-          x="218"
-          y="778"
-          textAnchor="start"
-          fill="#1E3A8A"
-          fontSize="14.5"
-          fontWeight="700"
-          fontFamily="'Inter', Arial, sans-serif"
-        >
-          {displayRole}
-          {data.memberId ? `  •  Member ID: ${data.memberId}` : ''}
-        </text>
-
-        <text
-          x="218"
-          y="798"
-          textAnchor="start"
-          fill="#475569"
-          fontSize="11.5"
-          fontWeight="600"
-          fontFamily="'Inter', Arial, sans-serif"
-        >
-          Accredited YARA Delegate • Econet E-Novate Expo 2026 Edition • Verified at www.yaria.tech
-        </text>
-
-        {/* Right Side of Nameplate: Live Scannable Verification QR */}
-        <rect x="758" y="684" width="112" height="112" rx="12" fill="#FFFFFF" stroke="#D9A52B" strokeWidth="2.5" />
-        {qrDataUrl && (
-          <image
-            href={qrDataUrl}
-            x="764"
-            y="690"
-            width="100"
-            height="100"
-            preserveAspectRatio="xMidYMid meet"
-          />
-        )}
       </g>
 
-      {/* 5. BOTTOM FOOTER BAR (MATCHING ECONET POSTER: DATE/VENUE + REGISTER FOR FREE) */}
-      <g>
-        {/* Red Location Pin Icon */}
-        <g transform="translate(88, 932)" filter="url(#redGlow)">
-          <path
-            d="M22 0 C10 0 0 10 0 22 C0 38 22 60 22 60 C22 60 44 38 44 22 C44 10 34 0 22 0 Z"
-            fill="#E51937"
-          />
-          <circle cx="22" cy="22" r="9" fill="#06143F" />
-        </g>
+      {/* 5. MAIN CERTIFICATE-STYLE CONTENT (CLEAN, UNCLUTTERED, NATIONWIDE YARA BRANDING) */}
+      <text
+        x="700"
+        y="302"
+        textAnchor="middle"
+        fill="#06143F"
+        fontSize="54"
+        fontWeight="700"
+        letterSpacing="3"
+        fontFamily="Georgia, 'Times New Roman', serif"
+      >
+        YARA REPRESENTATIVE TAG
+      </text>
 
+      {/* Elegant Gold Divider Accent */}
+      <g>
+        <line x1="420" y1="326" x2="678" y2="326" stroke="url(#expoCertGoldGrad)" strokeWidth="2" />
+        <polygon points="700,318 708,326 700,334 692,326" fill="#D9A52B" />
+        <line x1="722" y1="326" x2="980" y2="326" stroke="url(#expoCertGoldGrad)" strokeWidth="2" />
+      </g>
+
+      {/* Gold Ribbon Banner: PROUDLY REPRESENTING YARA */}
+      <g>
+        <polygon
+          points="480,354 920,354 904,376 920,398 480,398 496,376"
+          fill="url(#expoCertGoldGrad)"
+        />
         <text
-          x="154"
-          y="958"
-          fill="#FFFFFF"
-          fontSize="28"
+          x="700"
+          y="382"
+          textAnchor="middle"
+          fill="#06143F"
+          fontSize="16"
           fontWeight="900"
-          letterSpacing="1.2"
+          letterSpacing="3.8"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          {ECONET_EXPO_DATES_LABEL}
+          PROUDLY REPRESENTING YARA
         </text>
+      </g>
+
+      {/* Recipient Name (Prominent, Auto-Fitted, Never Overlaps) */}
+      <text
+        x="700"
+        y="482"
+        textAnchor="middle"
+        fill="#06143F"
+        fontSize={nameFontSize}
+        fontWeight="700"
+        fontStyle="italic"
+        fontFamily="Georgia, 'Times New Roman', serif"
+        textLength={displayName.length > 42 ? '1140' : undefined}
+        lengthAdjust={displayName.length > 42 ? 'spacingAndGlyphs' : undefined}
+      >
+        {displayName}
+      </text>
+      <line
+        x1="360"
+        y1="504"
+        x2="1040"
+        y2="504"
+        stroke="url(#expoCertGoldGrad)"
+        strokeWidth="2"
+        strokeOpacity="0.7"
+      />
+
+      {/* Clean Attendance & Representation Statement (No Dates or Extra Clutter) */}
+      <text
+        x="700"
+        y="550"
+        textAnchor="middle"
+        fill="#475569"
+        fontSize="22"
+        fontStyle="italic"
+        fontFamily="Georgia, 'Times New Roman', serif"
+      >
+        Attended the
+      </text>
+
+      <text
+        x="700"
+        y="598"
+        textAnchor="middle"
+        fill="#073B91"
+        fontSize="38"
+        fontWeight="900"
+        letterSpacing="2.2"
+        fontFamily="'Inter', Arial, sans-serif"
+      >
+        ECONET E-NOVATE EXPO 2026
+      </text>
+
+      <text
+        x="700"
+        y="638"
+        textAnchor="middle"
+        fill="#06143F"
+        fontSize="22"
+        fontWeight="600"
+        fontFamily="'Inter', Arial, sans-serif"
+      >
+        representing the Young Africans Robotics Association (YARA)
+      </text>
+
+      {/* Sleek YARA Role Pill */}
+      <g>
+        <rect
+          x={700 - badgeWidth / 2}
+          y="666"
+          width={badgeWidth}
+          height="46"
+          rx="23"
+          fill="url(#expoCertNavyGrad)"
+          stroke="url(#expoCertGoldGrad)"
+          strokeWidth="2.5"
+        />
         <text
-          x="154"
-          y="992"
-          fill="#CBD5E1"
-          fontSize="24"
-          fontWeight="700"
+          x="700"
+          y="695"
+          textAnchor="middle"
+          fill="#F5D77B"
+          fontSize="17"
+          fontWeight="800"
+          letterSpacing="1"
+          fontFamily="'Inter', Arial, sans-serif"
+        >
+          {badgeText}
+        </text>
+      </g>
+
+      {/* 6. BALANCED FOOTER: OFFICIAL SEAL (LEFT) • TAG ID & YARA WEBSITE (CENTER) • QR VERIFICATION (RIGHT) */}
+      <line x1="120" y1="736" x2="1280" y2="736" stroke="#CBD5E1" strokeWidth="1" />
+
+      {/* Left: Official YARA Gold Seal */}
+      <g>
+        <circle cx="242" cy="828" r="73" fill="#FCFCFD" stroke="url(#expoCertGoldGrad)" strokeWidth="3.5" />
+        <image
+          href={ASSETS.OFFICIAL_GOLD_SEAL}
+          x="167"
+          y="753"
+          width="150"
+          height="150"
+          preserveAspectRatio="xMidYMid slice"
+          clipPath="url(#expoTagSealClip)"
+        />
+        <text
+          x="242"
+          y="922"
+          textAnchor="middle"
+          fill="#06143F"
+          fontSize="11.5"
+          fontWeight="800"
           letterSpacing="2"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          {ECONET_EXPO_VENUE}
+          OFFICIAL YARA ACCREDITATION
         </text>
+      </g>
 
-        {/* Vertical Divider */}
-        <line x1="556" y1="922" x2="556" y2="1008" stroke="#FFFFFF" strokeOpacity="0.28" strokeWidth="2" />
-
-        {/* Glowing Red REGISTER FOR FREE Pill */}
-        <g filter="url(#redGlow)">
-          <rect
-            x="592"
-            y="918"
-            width="408"
-            height="56"
-            rx="28"
-            fill="url(#econetRedGrad)"
-            stroke="#FF6B81"
-            strokeWidth="2"
-          />
-        </g>
+      {/* Center: Credential Tag ID & Nationwide YARA Brand Callout */}
+      <g>
         <text
-          x="796"
-          y="955"
+          x="700"
+          y="776"
           textAnchor="middle"
+          fill="#64748B"
+          fontSize="12"
+          fontWeight="800"
+          letterSpacing="2.4"
+          fontFamily="'Inter', Arial, sans-serif"
+        >
+          REPRESENTATIVE TAG ID
+        </text>
+        <rect
+          x="525"
+          y="790"
+          width="350"
+          height="42"
+          rx="21"
           fill="#FFFFFF"
-          fontSize="26"
-          fontWeight="900"
-          letterSpacing="1.5"
-          fontFamily="'Inter', Arial, sans-serif"
-        >
-          REGISTER FOR FREE
-        </text>
+          stroke="url(#expoCertGoldGrad)"
+          strokeWidth="2.2"
+        />
         <text
-          x="796"
-          y="1002"
+          x="700"
+          y="817"
           textAnchor="middle"
-          fill="#E2E8F0"
-          fontSize="22"
-          fontWeight="700"
-          letterSpacing="1.2"
-          fontFamily="'Inter', Arial, sans-serif"
+          fill="#06143F"
+          fontSize="18"
+          fontWeight="900"
+          fontFamily="Consolas, 'Courier New', monospace"
         >
-          {ECONET_EXPO_REGISTER_DISPLAY}
+          {data.accreditationId}
         </text>
 
-        {/* Subtle Bottom YARA Accreditation Footnote */}
         <text
-          x="540"
-          y="1054"
+          x="700"
+          y="866"
           textAnchor="middle"
-          fill="#F5D77B"
-          fontSize="14"
-          fontWeight="700"
-          letterSpacing="2.2"
+          fill="#475569"
+          fontSize="14.5"
+          fontWeight="600"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)  •  INNOVATE. EDUCATE. EMPOWER.  •  WWW.YARIA.TECH
+          Join Africa&apos;s Youth Robotics &amp; AI Movement
+        </text>
+        <text
+          x="700"
+          y="898"
+          textAnchor="middle"
+          fill="#073B91"
+          fontSize="24"
+          fontWeight="900"
+          letterSpacing="1.6"
+          fontFamily="'Inter', Arial, sans-serif"
+        >
+          www.yaria.tech
+        </text>
+      </g>
+
+      {/* Right: Scannable Verification QR Code */}
+      <g>
+        <rect
+          x="1096"
+          y="756"
+          width="124"
+          height="124"
+          rx="14"
+          fill="#FFFFFF"
+          stroke="url(#expoCertGoldGrad)"
+          strokeWidth="2.5"
+        />
+        {qrDataUrl && (
+          <image
+            href={qrDataUrl}
+            x="1104"
+            y="764"
+            width="108"
+            height="108"
+            preserveAspectRatio="xMidYMid meet"
+          />
+        )}
+        <text
+          x="1158"
+          y="902"
+          textAnchor="middle"
+          fill="#06143F"
+          fontSize="12"
+          fontWeight="900"
+          letterSpacing="1.8"
+          fontFamily="'Inter', Arial, sans-serif"
+        >
+          SCAN TO VERIFY
+        </text>
+        <text
+          x="1158"
+          y="920"
+          textAnchor="middle"
+          fill="#073B91"
+          fontSize="12"
+          fontWeight="700"
+          fontFamily="'Inter', Arial, sans-serif"
+        >
+          www.yaria.tech
         </text>
       </g>
     </svg>
