@@ -1,23 +1,48 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { jsPDF } from 'jspdf';
 import {
   Camera,
   Download,
   FileText,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
   MapPin,
   CreditCard,
   Loader2,
   Sparkles,
-  UserCheck
+  UserCheck,
+  FlipHorizontal2,
+  Printer,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
 import { supabase } from '../../lib/supabase';
-import { ASSETS } from '../../constants/assets';
-import { useQrCode } from '../../utils/qrCodeHelper';
-import { buildOfficialVerificationUrl } from '../../services/yaraCertificateStudioService';
+import {
+  IdCardRenderData,
+  IdCardSide,
+  IdCardSideConfig,
+  IdCardSystemSettings,
+  IssuedIdCardRecord
+} from '../../types/idCardDesigner';
+import {
+  DEFAULT_ID_CARD_SETTINGS,
+  addMonthsToIsoDate,
+  computeEffectiveCardStatus,
+  createDefaultIdCardSides,
+  formatIsoDate,
+  getIdCardRoles,
+  getIdCardSettings,
+  getMemberActiveIdCard,
+  issueIdCardForMember,
+  listIdCardTemplates,
+  mapProfileRoleToIdRole,
+  uploadIdCardAsset
+} from '../../services/idCardManagementService';
+import {
+  YaraIdCardRenderer,
+  exportIdCardDoubleSidedPdf,
+  exportIdCardPng,
+  printIdCardDoubleSided
+} from './YaraIdCardRenderer';
 
 interface Props {
   compact?: boolean;
@@ -26,35 +51,10 @@ interface Props {
 function isRealUploadedPhoto(url?: string | null): boolean {
   if (!url || !url.trim()) return false;
   const clean = url.trim().toLowerCase();
-  if (clean.includes('placeholder') || clean.includes('default') || clean.endsWith('avatar.svg')) {
-    return false;
-  }
-  return true;
+  return !clean.includes('placeholder') && !clean.includes('default') && !clean.endsWith('avatar.svg');
 }
 
-async function fetchAsBase64(url: string): Promise<string> {
-  if (!url || url.startsWith('data:')) return url;
-  try {
-    const res = await fetch(url, { mode: 'cors' });
-    const blob = await res.blob();
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(String(reader.result || url));
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return url;
-  }
-}
-
-/**
- * Crops any uploaded image into a crisp centered 3:4 passport-sized portrait (420x560 JPEG)
- * so the Digital ID Card always looks clean, balanced, and professional.
- */
-async function createPassportPortraitBlobAndDataUrl(
-  file: File
-): Promise<{ blob: Blob; dataUrl: string }> {
+async function createPassportPortraitFile(file: File): Promise<File> {
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -75,11 +75,9 @@ async function createPassportPortraitBlobAndDataUrl(
     let sh = img.height;
 
     if (srcRatio > targetRatio) {
-      // Landscape image: crop sides evenly, keeping centered face
       sw = img.height * targetRatio;
       sx = (img.width - sw) / 2;
     } else {
-      // Tall portrait: crop slightly more from bottom so head stays nicely framed
       sh = img.width / targetRatio;
       sy = Math.max(0, (img.height - sh) * 0.25);
     }
@@ -92,153 +90,102 @@ async function createPassportPortraitBlobAndDataUrl(
     ctx.fillRect(0, 0, targetW, targetH);
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
     const blob = await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Image conversion failed'))), 'image/jpeg', 0.9);
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Image conversion failed'))), 'image/jpeg', 0.92);
     });
-
-    return { blob, dataUrl };
+    return new File([blob], `passport-${Date.now()}.jpg`, { type: 'image/jpeg' });
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
 }
 
-async function renderIdCardSvgToCanvas(svgEl: SVGSVGElement): Promise<HTMLCanvasElement> {
-  const width = 2024;
-  const height = 1276;
-  const clone = svgEl.cloneNode(true) as SVGSVGElement;
-  clone.setAttribute('width', String(width));
-  clone.setAttribute('height', String(height));
-  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-
-  const imgs = Array.from(clone.querySelectorAll('image'));
-  await Promise.all(
-    imgs.map(async img => {
-      const href = img.getAttribute('href') || img.getAttribute('xlink:href') || '';
-      if (href && !href.startsWith('data:')) {
-        const b64 = await fetchAsBase64(href);
-        img.setAttribute('href', b64);
-        img.removeAttribute('xlink:href');
-      }
-    })
-  );
-
-  const svgStr = new XMLSerializer().serializeToString(clone);
-  const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
-  const blobUrl = URL.createObjectURL(blob);
-
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const i = new Image();
-      i.crossOrigin = 'anonymous';
-      i.onload = () => resolve(i);
-      i.onerror = reject;
-      i.src = blobUrl;
-    });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#06143F';
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(image, 0, 0, width, height);
-    return canvas;
-  } finally {
-    URL.revokeObjectURL(blobUrl);
-  }
-}
-
-function formatCardDate(date: Date): string {
-  return date.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric'
-  });
-}
-
 export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
   const { user, profile, refreshProfile } = useAuth();
-  const svgRef = useRef<SVGSVGElement | null>(null);
+  const frontSvgRef = useRef<SVGSVGElement | null>(null);
+  const backSvgRef = useRef<SVGSVGElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [activeSide, setActiveSide] = useState<IdCardSide>('front');
+  const [issuedCard, setIssuedCard] = useState<IssuedIdCardRecord | null>(null);
+  const [settings, setSettings] = useState<IdCardSystemSettings>(DEFAULT_ID_CARD_SETTINGS);
+  const [frontCfg, setFrontCfg] = useState<IdCardSideConfig>(() => createDefaultIdCardSides().front);
+  const [backCfg, setBackCfg] = useState<IdCardSideConfig>(() => createDefaultIdCardSides().back);
+  const [roleColors, setRoleColors] = useState<{ bg: string; text: string }>({ bg: '#073B91', text: '#FFFFFF' });
+
   const [photoUrl, setPhotoUrl] = useState<string>('');
-  const [resolvedMemberId, setResolvedMemberId] = useState<string>('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [downloading, setDownloading] = useState<'png' | 'pdf' | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
-  // Sync member photo & auto-assign a unique Member ID if registered member lacks one
   useEffect(() => {
     if (!user || !profile) return;
 
-    const localKey = `yara_passport_photo_${user.id}`;
-    let savedLocalPhoto = '';
-    try {
-      savedLocalPhoto = localStorage.getItem(localKey) || '';
-    } catch {}
+    const loadCardContext = async () => {
+      try {
+        const [cfg, templates, roles, existingCard] = await Promise.all([
+          getIdCardSettings(),
+          listIdCardTemplates(),
+          getIdCardRoles(),
+          getMemberActiveIdCard(user.id)
+        ]);
 
-    if (isRealUploadedPhoto(profile.avatar_url)) {
-      setPhotoUrl(profile.avatar_url!);
-    } else if (isRealUploadedPhoto(savedLocalPhoto)) {
-      setPhotoUrl(savedLocalPhoto);
-    } else {
-      setPhotoUrl('');
-    }
+        setSettings(cfg);
 
-    if (profile.member_id && profile.member_id.trim()) {
-      setResolvedMemberId(profile.member_id.trim());
-    } else {
-      const year = new Date().getFullYear();
-      const suffix = user.id.replace(/[^a-zA-Z0-9]/g, '').slice(0, 4).toUpperCase() || String(Math.floor(1000 + Math.random() * 9000));
-      const generatedId = `YARA-${year}-${suffix}`;
-      setResolvedMemberId(generatedId);
+        const localKey = `yara_passport_photo_${user.id}`;
+        let localPhoto = '';
+        try {
+          localPhoto = localStorage.getItem(localKey) || '';
+        } catch {}
 
-      // Persist auto-assigned Member ID cleanly to profiles
-      supabase
-        .from('profiles')
-        .update({ member_id: generatedId, updated_at: new Date().toISOString() })
-        .eq('id', user.id)
-        .then(({ error }) => {
-          if (!error && refreshProfile) refreshProfile().catch(() => {});
-        });
-    }
-  }, [user, profile, refreshProfile]);
+        const resolvedPhoto = isRealUploadedPhoto(existingCard?.member_photo_url)
+          ? existingCard!.member_photo_url!
+          : isRealUploadedPhoto(profile.avatar_url)
+          ? profile.avatar_url!
+          : isRealUploadedPhoto(localPhoto)
+          ? localPhoto
+          : '';
+        setPhotoUrl(resolvedPhoto);
 
-  const issuedDate = profile?.created_at ? new Date(profile.created_at) : new Date();
-  const expiryDate = new Date(issuedDate);
-  expiryDate.setFullYear(expiryDate.getFullYear() + 2); // Strictly valid for 2 years
+        if (existingCard) {
+          setIssuedCard(existingCard);
+          setFrontCfg(existingCard.design_snapshot.front);
+          setBackCfg(existingCard.design_snapshot.back);
+          const roleObj = roles.find(
+            r =>
+              r.label.toUpperCase() === existingCard.membership_role.toUpperCase() ||
+              r.role_key.toUpperCase() === existingCard.membership_role.toUpperCase()
+          );
+          if (roleObj) setRoleColors({ bg: roleObj.badge_bg_color, text: roleObj.badge_text_color });
+        } else {
+          // Use the Admin's current active default template (or role-specific template)
+          const mappedRole = mapProfileRoleToIdRole(profile.role);
+          const roleObj = roles.find(r => r.role_key === mappedRole) || roles[0];
+          if (roleObj) setRoleColors({ bg: roleObj.badge_bg_color, text: roleObj.badge_text_color });
 
-  const issuedStr = formatCardDate(issuedDate);
-  const expiryStr = formatCardDate(expiryDate);
+          const tpl =
+            templates.find(t => t.role_key === mappedRole) ||
+            templates.find(t => t.is_default) ||
+            templates[0];
+          if (tpl) {
+            setFrontCfg(tpl.front_design_configuration);
+            setBackCfg(tpl.back_design_configuration);
+          }
+        }
+      } catch (err) {
+        console.warn('Error loading member digital ID card:', err);
+      }
+    };
 
-  const memberName = (profile?.display_name || user?.email?.split('@')[0] || 'YARA Full Member').trim();
-  const memberRoleLabel =
-    profile?.role === 'admin'
-      ? 'YARA Executive Administrator'
-      : profile?.role === 'mentor'
-      ? 'YARA Accredited Mentor'
-      : profile?.role === 'teacher'
-      ? 'YARA STEM Educator'
-      : 'Full YARA Member';
-
-  const chapterOrSchool =
-    profile?.school_institution ||
-    (profile?.province ? `${profile.province} Chapter` : 'Young Africans Robotics Association');
-
-  const verifyUrl = buildOfficialVerificationUrl(resolvedMemberId || 'YARA-MEMBER');
-  const qrDataUrl = useQrCode(verifyUrl, {
-    width: 220,
-    darkColor: '#06143F',
-    lightColor: '#FFFFFF'
-  });
-
-  const hasValidPhoto = isRealUploadedPhoto(photoUrl);
+    loadCardContext();
+    const onRefresh = () => loadCardContext();
+    window.addEventListener('yara_id_card_updated', onRefresh);
+    return () => window.removeEventListener('yara_id_card_updated', onRefresh);
+  }, [user, profile]);
 
   const handlePassportPhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !user) return;
+    if (!file || !user || !profile) return;
     setErrorNotice(null);
     setStatusNotice(null);
 
@@ -253,39 +200,42 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
 
     setUploadingPhoto(true);
     try {
-      const { blob, dataUrl } = await createPassportPortraitBlobAndDataUrl(file);
-      let finalUrl = dataUrl;
+      const croppedFile = await createPassportPortraitFile(file);
+      const uploadedUrl = await uploadIdCardAsset(croppedFile, 'photos');
 
-      // Try uploading to Supabase Storage avatars bucket first
       try {
-        const filePath = `passport-${user.id}-${Date.now()}.jpg`;
-        const { error: uploadErr } = await supabase.storage
-          .from('avatars')
-          .upload(filePath, blob, {
-            contentType: 'image/jpeg',
-            upsert: true,
-            cacheControl: '3600'
-          });
-        if (!uploadErr) {
-          const { data: pub } = supabase.storage.from('avatars').getPublicUrl(filePath);
-          if (pub?.publicUrl) finalUrl = pub.publicUrl;
-        }
-      } catch {
-        // Fallback gracefully to the cropped passport JPEG data URL
-      }
-
-      // Persist photo URL on user's profile + localStorage backup
-      try {
-        localStorage.setItem(`yara_passport_photo_${user.id}`, dataUrl);
+        localStorage.setItem(`yara_passport_photo_${user.id}`, uploadedUrl);
       } catch {}
 
       await supabase
         .from('profiles')
-        .update({ avatar_url: finalUrl, updated_at: new Date().toISOString() })
+        .update({ avatar_url: uploadedUrl, updated_at: new Date().toISOString() })
         .eq('id', user.id);
 
-      setPhotoUrl(finalUrl);
-      setStatusNotice('Passport photo saved! Your 2-Year YARA Digital Membership ID Card is now unlocked for download.');
+      setPhotoUrl(uploadedUrl);
+
+      // Automatically issue a verifiable digital ID card with secure QR token if member doesn't have one yet
+      if (!issuedCard) {
+        const autoIssued = await issueIdCardForMember({
+          memberId: user.id,
+          memberFullName: profile.display_name || user.email?.split('@')[0] || 'YARA Member',
+          memberPhotoUrl: uploadedUrl,
+          existingCardNumber: profile.member_id || null,
+          membershipRole: mapProfileRoleToIdRole(profile.role),
+          admin: { id: user.id, name: 'Self-Service Member Issuance' }
+        });
+        setIssuedCard(autoIssued);
+        setFrontCfg(autoIssued.design_snapshot.front);
+        setBackCfg(autoIssued.design_snapshot.back);
+      } else {
+        await supabase
+          .from('issued_id_cards')
+          .update({ member_photo_url: uploadedUrl, updated_at: new Date().toISOString() })
+          .eq('id', issuedCard.id);
+        setIssuedCard(prev => (prev ? { ...prev, member_photo_url: uploadedUrl } : prev));
+      }
+
+      setStatusNotice('Passport photo saved! Your official double-sided YARA Digital Membership ID Card is unlocked.');
       if (refreshProfile) await refreshProfile().catch(() => {});
     } catch (err: any) {
       setErrorNotice(err?.message || 'Could not process your passport photo. Please try another clear image.');
@@ -295,66 +245,90 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
     }
   };
 
-  const handleDownloadPng = async () => {
-    if (!svgRef.current || !hasValidPhoto) return;
-    setDownloading('png');
-    try {
-      const canvas = await renderIdCardSvgToCanvas(svgRef.current);
-      const url = canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      const safe = memberName.replace(/[^a-zA-Z0-9]/g, '_');
-      a.href = url;
-      a.download = `YARA_Digital_Member_ID_${safe}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } finally {
-      setDownloading(null);
-    }
+  if (!user || !profile) return null;
+
+  const hasValidPhoto = isRealUploadedPhoto(photoUrl);
+  const memberName = (issuedCard?.member_full_name || profile.display_name || user.email?.split('@')[0] || 'YARA Member').trim();
+  const issueDateIso = issuedCard?.issue_date || (profile.created_at ? formatIsoDate(new Date(profile.created_at)) : formatIsoDate(new Date()));
+  const expiryDateIso =
+    issuedCard?.expiry_date || addMonthsToIsoDate(issueDateIso, settings.defaultValidityMonths || 24);
+  const effectiveStatus = issuedCard ? computeEffectiveCardStatus(issuedCard) : 'ACTIVE';
+  const validityYearsLabel =
+    (settings.defaultValidityMonths || 24) % 12 === 0
+      ? `${(settings.defaultValidityMonths || 24) / 12} Years`
+      : `${settings.defaultValidityMonths} Months`;
+
+  const renderData: IdCardRenderData = {
+    fullName: memberName,
+    memberId: issuedCard?.card_number || profile.member_id || 'YARA-M00001',
+    roleLabel: issuedCard?.membership_role || mapProfileRoleToIdRole(profile.role),
+    roleBadgeBg: roleColors.bg,
+    roleBadgeText: roleColors.text,
+    photoUrl: hasValidPhoto ? photoUrl : null,
+    issueDate: issueDateIso,
+    expiryDate: expiryDateIso,
+    verificationToken: issuedCard?.verification_token || profile.member_id || user.id,
+    website: issuedCard?.design_snapshot?.website || settings.website,
+    email: issuedCard?.design_snapshot?.email || settings.email,
+    organizationName: issuedCard?.design_snapshot?.organizationName || settings.organizationName,
+    signatureUrl:
+      issuedCard?.design_snapshot?.executiveDirectorSignatureUrl || settings.executiveDirectorSignatureUrl,
+    logoUrl: settings.logoUrl
   };
 
   const handleDownloadPdf = async () => {
-    if (!svgRef.current || !hasValidPhoto) return;
+    if (!hasValidPhoto || !frontSvgRef.current || !backSvgRef.current) return;
     setDownloading('pdf');
     try {
-      const canvas = await renderIdCardSvgToCanvas(svgRef.current);
-      const imgData = canvas.toDataURL('image/jpeg', 0.96);
-      // Standard CR80 ID card print size: 85.6mm x 54mm
-      const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'mm',
-        format: [85.6, 54]
-      });
-      pdf.addImage(imgData, 'JPEG', 0, 0, 85.6, 54, undefined, 'FAST');
       const safe = memberName.replace(/[^a-zA-Z0-9]/g, '_');
-      pdf.save(`YARA_Digital_Member_ID_${safe}.pdf`);
+      await exportIdCardDoubleSidedPdf(
+        frontSvgRef.current,
+        backSvgRef.current,
+        `YARA_Member_ID_${safe}_CR80.pdf`,
+        {
+          includeBleed: false,
+          frontBg: frontCfg.backgroundColor,
+          backBg: backCfg.backgroundColor
+        }
+      );
     } finally {
       setDownloading(null);
     }
   };
 
-  if (!user || !profile) return null;
-
-  const nameFontSize =
-    memberName.length > 30 ? 24 : memberName.length > 22 ? 29 : 34;
+  const handleDownloadPng = async () => {
+    const targetSvg = activeSide === 'front' ? frontSvgRef.current : backSvgRef.current;
+    if (!hasValidPhoto || !targetSvg) return;
+    setDownloading('png');
+    try {
+      const safe = memberName.replace(/[^a-zA-Z0-9]/g, '_');
+      await exportIdCardPng(
+        targetSvg,
+        `YARA_Member_ID_${safe}_${activeSide.toUpperCase()}.png`,
+        activeSide === 'front' ? frontCfg.backgroundColor : backCfg.backgroundColor
+      );
+    } finally {
+      setDownloading(null);
+    }
+  };
 
   return (
     <section
-      className={`rounded-3xl border-2 border-[#D9A52B]/40 bg-gradient-to-br from-[#06143F] via-[#07266B] to-[#040B24] text-white shadow-2xl overflow-hidden ${
+      className={`rounded-3xl border-2 border-[#258BE8]/40 bg-gradient-to-br from-[#06143F] via-[#07266B] to-[#040B24] text-white shadow-2xl overflow-hidden ${
         compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
       }`}
     >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/10">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D9A52B]/20 border border-[#D9A52B]/50 text-[#F5D77B] text-[10px] font-black uppercase tracking-widest">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-200 text-[10px] font-black uppercase tracking-widest">
             <Sparkles className="w-3 h-3" />
-            <span>Official Full YARA Member Credential • Valid 2 Years</span>
+            <span>Official Double-Sided CR80 Member ID • Status: {effectiveStatus}</span>
           </div>
           <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">
             Your YARA Digital Membership ID Card
           </h3>
           <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-            Every registered YARA member receives an official 2-year Digital Membership ID Card. Upload a <strong className="text-white">clear, professional, passport-sized photo</strong> to activate and download your card.
+            Every registered YARA member receives an official double-sided Digital Membership ID Card with a secure back-side verification QR code. Upload a <strong className="text-white">clear, professional, passport-sized photo</strong> to activate and download.
           </p>
         </div>
 
@@ -372,11 +346,7 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
             disabled={uploadingPhoto}
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg cursor-pointer disabled:opacity-50"
           >
-            {uploadingPhoto ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Camera className="w-4 h-4" />
-            )}
+            {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
             <span>{hasValidPhoto ? 'Change Passport Photo' : 'Upload Passport Photo'}</span>
           </button>
         </div>
@@ -396,333 +366,52 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
         </div>
       )}
 
-      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        {/* Left: Live CR80 Digital Membership ID Card SVG */}
-        <div className="lg:col-span-7">
+      <div className="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Double-Sided CR80 Card Live Preview with Front / Back Switch */}
+        <div className="lg:col-span-7 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="inline-flex bg-slate-950/70 p-1 rounded-xl border border-white/15">
+              <button
+                type="button"
+                onClick={() => setActiveSide('front')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                  activeSide === 'front' ? 'bg-[#258BE8] text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                FRONT SIDE
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveSide('back')}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
+                  activeSide === 'back' ? 'bg-[#258BE8] text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                BACK SIDE (QR CODE)
+              </button>
+            </div>
+            <span className="text-[11px] font-mono text-cyan-200 font-bold">
+              CR80 • 85.60 × 53.98 mm
+            </span>
+          </div>
+
           <div className="p-2 rounded-2xl bg-slate-950/70 border border-white/15 shadow-2xl">
-            <svg
-              ref={svgRef}
-              viewBox="0 0 1012 638"
-              className="w-full h-auto block select-none rounded-xl"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <defs>
-                <linearGradient id="idCardBg" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#FCFCFD" />
-                  <stop offset="100%" stopColor="#EFF4FC" />
-                </linearGradient>
-                <linearGradient id="idHeaderNavy" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#06143F" />
-                  <stop offset="60%" stopColor="#073B91" />
-                  <stop offset="100%" stopColor="#06143F" />
-                </linearGradient>
-                <linearGradient id="idGoldBar" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#B88318" />
-                  <stop offset="50%" stopColor="#F5D77B" />
-                  <stop offset="100%" stopColor="#D9A52B" />
-                </linearGradient>
-                <pattern
-                  id="idSecurityMicro"
-                  width="220"
-                  height="38"
-                  patternUnits="userSpaceOnUse"
-                  patternTransform="rotate(-14)"
-                >
-                  <text
-                    x="0"
-                    y="20"
-                    fill="#258BE8"
-                    fillOpacity="0.065"
-                    fontSize="9"
-                    fontWeight="700"
-                    letterSpacing="1.8"
-                    fontFamily="'Inter', Arial, sans-serif"
-                  >
-                    YARA OFFICIAL MEMBER • INNOVATE. EDUCATE. EMPOWER.
-                  </text>
-                </pattern>
-                <clipPath id="idLogoClip">
-                  <circle cx="80" cy="68" r="42" />
-                </clipPath>
-                <clipPath id="idPassportClip">
-                  <rect x="46" y="176" width="214" height="284" rx="14" />
-                </clipPath>
-                <clipPath id="idSealClip">
-                  <circle cx="914" cy="240" r="42" />
-                </clipPath>
-              </defs>
-
-              {/* Base Card */}
-              <rect x="0" y="0" width="1012" height="638" rx="28" fill="url(#idCardBg)" />
-              <rect x="0" y="136" width="1012" height="444" fill="url(#idSecurityMicro)" />
-
-              {/* Top Navy Corporate Header Band */}
-              <path
-                d="M 0,28 Q 0,0 28,0 L 984,0 Q 1012,0 1012,28 L 1012,136 L 0,136 Z"
-                fill="url(#idHeaderNavy)"
-              />
-              <rect x="0" y="132" width="1012" height="8" fill="url(#idGoldBar)" />
-
-              {/* Official Circular YARA Logo */}
-              <circle cx="80" cy="68" r="45" fill="#06143F" stroke="url(#idGoldBar)" strokeWidth="3" />
-              <image
-                href={ASSETS.LOGO}
-                x="35"
-                y="23"
-                width="90"
-                height="90"
-                preserveAspectRatio="xMidYMid slice"
-                clipPath="url(#idLogoClip)"
-              />
-
-              {/* Organization Title */}
-              <text
-                x="144"
-                y="60"
-                fill="#FFFFFF"
-                fontSize="24"
-                fontWeight="900"
-                letterSpacing="1"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                YOUNG AFRICANS ROBOTICS ASSOCIATION
-              </text>
-              <text
-                x="144"
-                y="88"
-                fill="#F5D77B"
-                fontSize="13.5"
-                fontWeight="800"
-                letterSpacing="4"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                OFFICIAL DIGITAL MEMBERSHIP ID CARD
-              </text>
-              <text
-                x="144"
-                y="112"
-                fill="#93C5FD"
-                fontSize="11.5"
-                fontWeight="700"
-                letterSpacing="1.6"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                INNOVATE • EDUCATE • EMPOWER  |  WWW.YARIA.TECH
-              </text>
-
-              {/* Left Passport Photo Frame (3:4 Standard Portrait) */}
-              <rect
-                x="42"
-                y="172"
-                width="222"
-                height="292"
-                rx="18"
-                fill="#E2E8F0"
-                stroke="url(#idGoldBar)"
-                strokeWidth="4"
-              />
-              {hasValidPhoto ? (
-                <image
-                  href={photoUrl}
-                  x="46"
-                  y="176"
-                  width="214"
-                  height="284"
-                  preserveAspectRatio="xMidYMid slice"
-                  clipPath="url(#idPassportClip)"
-                />
-              ) : (
-                <g>
-                  <rect x="46" y="176" width="214" height="284" rx="14" fill="#F1F5F9" />
-                  <circle cx="153" cy="272" r="42" fill="#CBD5E1" />
-                  <path d="M 88,415 Q 153,345 218,415 L 218,460 L 88,460 Z" fill="#CBD5E1" />
-                  <text
-                    x="153"
-                    y="442"
-                    textAnchor="middle"
-                    fill="#475569"
-                    fontSize="13"
-                    fontWeight="800"
-                    fontFamily="'Inter', Arial, sans-serif"
-                  >
-                    PASSPORT PHOTO REQUIRED
-                  </text>
-                </g>
-              )}
-
-              {/* Member Status Badge Below Photo */}
-              <rect x="42" y="478" width="222" height="34" rx="17" fill="#06143F" stroke="url(#idGoldBar)" strokeWidth="1.8" />
-              <text
-                x="153"
-                y="500"
-                textAnchor="middle"
-                fill="#F5D77B"
-                fontSize="12.5"
-                fontWeight="900"
-                letterSpacing="1.6"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                ACTIVE FULL MEMBER
-              </text>
-
-              {/* Center-Right Member Identity Details */}
-              <text
-                x="298"
-                y="196"
-                fill="#64748B"
-                fontSize="11.5"
-                fontWeight="800"
-                letterSpacing="2"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                FULL NAME
-              </text>
-              <text
-                x="298"
-                y="236"
-                fill="#06143F"
-                fontSize={nameFontSize}
-                fontWeight="900"
-                fontFamily="Georgia, 'Times New Roman', serif"
-                textLength={memberName.length > 34 ? '540' : undefined}
-                lengthAdjust={memberName.length > 34 ? 'spacingAndGlyphs' : undefined}
-              >
-                {memberName}
-              </text>
-              <line x1="298" y1="252" x2="835" y2="252" stroke="#CBD5E1" strokeWidth="1.5" />
-
-              {/* Role & Member ID Row */}
-              <text x="298" y="282" fill="#64748B" fontSize="11" fontWeight="800" letterSpacing="1.8" fontFamily="'Inter', Arial, sans-serif">
-                DESIGNATION / ROLE
-              </text>
-              <text x="298" y="308" fill="#073B91" fontSize="20" fontWeight="800" fontFamily="'Inter', Arial, sans-serif">
-                {memberRoleLabel}
-              </text>
-
-              <text x="298" y="348" fill="#64748B" fontSize="11" fontWeight="800" letterSpacing="1.8" fontFamily="'Inter', Arial, sans-serif">
-                OFFICIAL MEMBER ID
-              </text>
-              <rect x="298" y="358" width="278" height="40" rx="10" fill="#06143F" />
-              <text
-                x="437"
-                y="384"
-                textAnchor="middle"
-                fill="#F5D77B"
-                fontSize="19"
-                fontWeight="900"
-                fontFamily="Consolas, 'Courier New', monospace"
-              >
-                {resolvedMemberId || 'YARA-2026-0001'}
-              </text>
-
-              {/* Institution / Chapter */}
-              <text x="298" y="428" fill="#64748B" fontSize="11" fontWeight="800" letterSpacing="1.8" fontFamily="'Inter', Arial, sans-serif">
-                CHAPTER / INSTITUTION
-              </text>
-              <text x="298" y="452" fill="#0F172A" fontSize="16.5" fontWeight="700" fontFamily="'Inter', Arial, sans-serif">
-                {chapterOrSchool.length > 42 ? `${chapterOrSchool.slice(0, 40)}...` : chapterOrSchool}
-              </text>
-
-              {/* Issued & 2-Year Expiry Dates */}
-              <text x="298" y="492" fill="#64748B" fontSize="10.5" fontWeight="800" letterSpacing="1.6" fontFamily="'Inter', Arial, sans-serif">
-                ISSUED DATE
-              </text>
-              <text x="298" y="514" fill="#06143F" fontSize="16" fontWeight="800" fontFamily="'Inter', Arial, sans-serif">
-                {issuedStr}
-              </text>
-
-              <text x="480" y="492" fill="#64748B" fontSize="10.5" fontWeight="800" letterSpacing="1.6" fontFamily="'Inter', Arial, sans-serif">
-                VALID UNTIL (2 YEARS)
-              </text>
-              <text x="480" y="514" fill="#059669" fontSize="16" fontWeight="900" fontFamily="'Inter', Arial, sans-serif">
-                {expiryStr}
-              </text>
-
-              {/* Top-Right Official Gold Seal */}
-              <circle cx="914" cy="240" r="45" fill="#FFFFFF" stroke="url(#idGoldBar)" strokeWidth="2.8" />
-              <image
-                href={ASSETS.OFFICIAL_GOLD_SEAL}
-                x="870"
-                y="196"
-                width="88"
-                height="88"
-                preserveAspectRatio="xMidYMid slice"
-                clipPath="url(#idSealClip)"
-              />
-
-              {/* Bottom-Right Scannable QR Code */}
-              <rect
-                x="832"
-                y="348"
-                width="142"
-                height="142"
-                rx="14"
-                fill="#FFFFFF"
-                stroke="url(#idGoldBar)"
-                strokeWidth="2.5"
-              />
-              {qrDataUrl && (
-                <image
-                  href={qrDataUrl}
-                  x="842"
-                  y="358"
-                  width="122"
-                  height="122"
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              )}
-              <text
-                x="903"
-                y="512"
-                textAnchor="middle"
-                fill="#06143F"
-                fontSize="10.5"
-                fontWeight="900"
-                letterSpacing="1.5"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                SCAN TO VERIFY
-              </text>
-
-              {/* Bottom Navy Security Strip */}
-              <path
-                d="M 0,554 L 1012,554 L 1012,610 Q 1012,638 984,638 L 28,638 Q 0,638 0,610 Z"
-                fill="#06143F"
-              />
-              <text
-                x="44"
-                y="603"
-                fill="#E2E8F0"
-                fontSize="13.5"
-                fontWeight="700"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                HQ: Chinhoyi University of Technology (CUT), Zimbabwe  •  Valid for 2 Years
-              </text>
-              <text
-                x="968"
-                y="603"
-                textAnchor="end"
-                fill="#F5D77B"
-                fontSize="15"
-                fontWeight="900"
-                letterSpacing="1.2"
-                fontFamily="'Inter', Arial, sans-serif"
-              >
-                www.yaria.tech
-              </text>
-            </svg>
+            <div className={activeSide === 'front' ? 'block' : 'hidden'}>
+              <YaraIdCardRenderer side="front" config={frontCfg} data={renderData} svgRef={frontSvgRef} />
+            </div>
+            <div className={activeSide === 'back' ? 'block' : 'hidden'}>
+              <YaraIdCardRenderer side="back" config={backCfg} data={renderData} svgRef={backSvgRef} />
+            </div>
           </div>
         </div>
 
-        {/* Right: Passport Photo Requirements, Downloads & $5 Physical Card Office Notice */}
+        {/* Right: Passport Photo Requirements, Export Actions & $5 Physical PVC Card Info */}
         <div className="lg:col-span-5 space-y-4">
-          {/* Passport Photo Requirement Checklist */}
           <div className="p-4 rounded-2xl bg-white/5 border border-white/15 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-[#F5D77B] flex items-center gap-1.5">
                 <UserCheck className="w-4 h-4" />
-                <span>Passport Photo Requirements</span>
+                <span>Passport Photo Standards</span>
               </span>
               <span
                 className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
@@ -737,40 +426,53 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
             <ul className="text-[11px] text-slate-300 space-y-1.5 leading-relaxed">
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
-                <span>Passport-sized, clear front-facing headshot of yourself</span>
+                <span>Passport-sized, clear front-facing headshot with plain background</span>
               </li>
               <li className="flex items-start gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
-                <span>Professional appearance, good lighting &amp; plain background</span>
+                <span>Professional appearance and good lighting (no sunglasses or group shots)</span>
               </li>
               <li className="flex items-start gap-2">
-                <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
-                <span>No sunglasses, heavy filters, or group photos</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0 mt-0.5" />
+                <span>Flip to the Back Side to scan your unique live verification QR code</span>
               </li>
             </ul>
           </div>
 
-          {/* Download Buttons */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={handleDownloadPng}
-              disabled={!hasValidPhoto || downloading !== null}
-              className="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition"
-              title={hasValidPhoto ? 'Download HD Digital ID Card PNG' : 'Upload a clear passport photo first'}
-            >
-              <Download className="w-4 h-4" />
-              <span>{downloading === 'png' ? 'Saving...' : 'Download PNG'}</span>
-            </button>
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleDownloadPdf}
               disabled={!hasValidPhoto || downloading !== null}
-              className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition"
-              title={hasValidPhoto ? 'Download Print-Ready ID Card PDF' : 'Upload a clear passport photo first'}
+              className="col-span-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#258BE8] to-[#073B91] hover:brightness-110 disabled:bg-slate-800 disabled:text-slate-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed transition"
             >
-              <FileText className="w-4 h-4" />
-              <span>{downloading === 'pdf' ? 'Saving...' : 'Download PDF'}</span>
+              <FlipHorizontal2 className="w-4 h-4" />
+              <span>{downloading === 'pdf' ? 'Generating CR80 PDF...' : 'Download Print-Ready Double-Sided PDF (300 DPI)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadPng}
+              disabled={!hasValidPhoto || downloading !== null}
+              className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>PNG ({activeSide})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                hasValidPhoto &&
+                frontSvgRef.current &&
+                backSvgRef.current &&
+                printIdCardDoubleSided(frontSvgRef.current, backSvgRef.current, `YARA ID - ${memberName}`)
+              }
+              disabled={!hasValidPhoto}
+              className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print Card</span>
             </button>
           </div>
 
@@ -780,23 +482,23 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
             </p>
           )}
 
-          {/* Physical PVC Membership ID Card Info ($5 USD, Valid 2 Years) */}
+          {/* Physical PVC Card Notice */}
           <div className="p-4 rounded-2xl bg-[#D9A52B]/15 border border-[#D9A52B]/50 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black uppercase tracking-wider text-[#F5D77B] flex items-center gap-1.5">
                 <CreditCard className="w-4 h-4" />
-                <span>Need a Physical Membership ID Card?</span>
+                <span>Physical PVC Membership ID Card</span>
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-[#F5D77B] text-[#06143F] text-[10px] font-black">
-                $5 USD • 2 Years
+                ${settings.physicalCardFeeUsd || 5} USD • {validityYearsLabel}
               </span>
             </div>
             <p className="text-[11px] text-slate-200 leading-relaxed">
-              Your <strong className="text-white">Digital Membership ID Card</strong> is included with your YARA account. To receive an official printed <strong className="text-[#F5D77B]">Physical YARA Membership ID Card</strong> (valid for <strong className="text-white">2 years</strong>), visit the <strong className="text-white">YARA Office</strong> and pay <strong className="text-[#F5D77B]">$5 USD</strong>.
+              Your <strong className="text-white">Digital Membership ID Card</strong> is included free with your YARA account. To collect a printed physical PVC YARA Membership ID Card (valid for <strong className="text-white">{validityYearsLabel}</strong>), visit the <strong className="text-white">YARA Office</strong> and pay <strong className="text-[#F5D77B]">${settings.physicalCardFeeUsd || 5} USD</strong>.
             </p>
             <div className="flex items-center gap-1.5 text-[10px] font-bold text-cyan-200 pt-0.5">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>YARA Office HQ: Chinhoyi University of Technology (CUT) &amp; Authorized Chapter Offices</span>
+              <span>{settings.officeLocationNote}</span>
             </div>
           </div>
         </div>

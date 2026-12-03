@@ -43,6 +43,11 @@ import {
   downloadCertificateSvgAsPdf
 } from '../components/certificates/YaraVectorCertificateRenderer';
 import { YaraMasterCertificateCanvas } from '../components/certificates/YaraMasterCertificateCanvas';
+import {
+  formatDisplayDate,
+  verifyMemberIdToken
+} from '../services/idCardManagementService';
+import { MemberIdVerificationResult } from '../types/idCardDesigner';
 
 export default function VerifyCertificate() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -54,6 +59,7 @@ export default function VerifyCertificate() {
   const [legacyCertificate, setLegacyCertificate] = useState<any | null>(null);
   const [educatorCertificate, setEducatorCertificate] = useState<EducatorCertificateData | null>(null);
   const [studioVerification, setStudioVerification] = useState<RegistryVerificationResult | null>(null);
+  const [memberIdVerification, setMemberIdVerification] = useState<MemberIdVerificationResult | null>(null);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -78,8 +84,17 @@ export default function VerifyCertificate() {
     setLegacyCertificate(null);
     setEducatorCertificate(null);
     setStudioVerification(null);
+    setMemberIdVerification(null);
 
     try {
+      // 00. Check Official YARA Membership ID Card Registry (secure verification token or Member ID)
+      const memberRes = await verifyMemberIdToken(code);
+      if (memberRes.found) {
+        setMemberIdVerification(memberRes);
+        setLoading(false);
+        return;
+      }
+
       // 0A. Check Authoritative YARA Certificate Studio Database Registry (www.yaria.tech/verify)
       const studioRes = await verifyCertificateInRegistry(code);
       if (studioRes.found) {
@@ -205,7 +220,7 @@ export default function VerifyCertificate() {
               YARA Credential Verification Portal
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 max-w-lg mx-auto">
-              Verify the authenticity, academic distinction, and institutional standing of certificates issued by the Young Africans Robotics Association.
+              Verify the authenticity of official Membership ID Cards and accredited certificates issued by the Young Africans Robotics Association (YARA).
             </p>
           </div>
 
@@ -215,7 +230,7 @@ export default function VerifyCertificate() {
               <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Enter Credential ID (e.g. YARA-AI-EDU-2026-0001, YARA-ROB-2026-0001...)"
+                placeholder="Enter Member ID, Verification Token, or Certificate Number (e.g. YARA-M00001, YARA-AI-EDU-2026-0001...)"
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
@@ -237,6 +252,134 @@ export default function VerifyCertificate() {
                 <div className="py-12 text-center text-xs text-slate-400">
                   <div className="w-7 h-7 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
                   Querying institutional registry and cryptographic database…
+                </div>
+              ) : memberIdVerification?.found && memberIdVerification.card ? (
+                /* Official Public YARA Membership ID Verification Card (Privacy-Preserving) */
+                <div className="space-y-6">
+                  {(() => {
+                    const c = memberIdVerification.card!;
+                    const st = memberIdVerification.effectiveStatus;
+                    const isActive = st === 'ACTIVE';
+                    const isExpired = st === 'EXPIRED';
+                    const isRevoked = st === 'REVOKED';
+                    const isSuspended = st === 'SUSPENDED';
+
+                    return (
+                      <div className="max-w-2xl mx-auto rounded-3xl overflow-hidden border-2 border-slate-800 bg-slate-950 shadow-2xl">
+                        {/* Status Banner */}
+                        <div
+                          className={`px-6 py-4 flex flex-wrap items-center justify-between gap-3 ${
+                            isActive
+                              ? 'bg-emerald-950/80 border-b border-emerald-500/40'
+                              : isExpired
+                              ? 'bg-amber-950/80 border-b border-amber-500/40'
+                              : 'bg-red-950/80 border-b border-red-500/40'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            {isActive ? (
+                              <CheckCircle2 className="w-7 h-7 text-emerald-400 shrink-0" />
+                            ) : (
+                              <XCircle className={`w-7 h-7 shrink-0 ${isExpired ? 'text-amber-400' : 'text-red-400'}`} />
+                            )}
+                            <div>
+                              <h3 className="text-sm sm:text-base font-black text-white uppercase tracking-wide">
+                                {isActive
+                                  ? 'Verified Official YARA Member'
+                                  : isExpired
+                                  ? 'Membership Card Expired'
+                                  : isRevoked
+                                  ? 'Membership Card Revoked'
+                                  : 'Membership Card Suspended'}
+                              </h3>
+                              <p className="text-[11px] text-slate-300">
+                                {isActive
+                                  ? 'Authenticated live against the Young Africans Robotics Association registry.'
+                                  : isExpired
+                                  ? 'This membership card has passed its validity date and requires renewal.'
+                                  : c.revoked_reason || 'This card is no longer valid for official YARA identification.'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest ${
+                              isActive
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                                : isExpired
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+                                : 'bg-red-500/20 text-red-300 border border-red-400/40'
+                            }`}
+                          >
+                            {st}
+                          </span>
+                        </div>
+
+                        {/* Public Member Details (Strictly No Private Contact/DB Info Exposed) */}
+                        <div className="p-6 sm:p-8 space-y-6">
+                          <div className="flex items-center gap-3 pb-4 border-b border-slate-800">
+                            <div className="w-11 h-11 rounded-full bg-white p-0.5 border-2 border-[#D9A52B] overflow-hidden shrink-0">
+                              <img src={ASSETS.LOGO} alt="YARA" className="w-full h-full object-contain rounded-full" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-black text-white">{c.organization_name}</p>
+                              <p className="text-[11px] text-cyan-300 font-bold tracking-wider uppercase">
+                                Official Membership Verification • www.yaria.tech
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
+                            {c.photo_url ? (
+                              <div className="w-32 h-40 rounded-2xl overflow-hidden border-2 border-[#258BE8] bg-slate-900 shrink-0 shadow-lg">
+                                <img
+                                  src={c.photo_url}
+                                  alt={c.member_full_name}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div className="w-32 h-40 rounded-2xl border border-slate-800 bg-slate-900 flex flex-col items-center justify-center text-slate-500 shrink-0">
+                                <User className="w-10 h-10 mb-1" />
+                                <span className="text-[10px] font-bold uppercase">Photo Private</span>
+                              </div>
+                            )}
+
+                            <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
+                              <div className="sm:col-span-2">
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Full Name</p>
+                                <p className="text-xl font-black text-white mt-0.5">{c.member_full_name}</p>
+                              </div>
+
+                              <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Member ID</p>
+                                <p className="text-sm font-mono font-black text-cyan-300 mt-0.5">{c.card_number}</p>
+                              </div>
+
+                              <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Membership Role</p>
+                                <span className="inline-block mt-1 px-3 py-0.5 rounded-full bg-blue-600/30 border border-blue-400/40 text-blue-200 text-xs font-black uppercase">
+                                  {c.membership_role}
+                                </span>
+                              </div>
+
+                              <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Date of Issue</p>
+                                <p className="text-sm font-bold text-slate-200 mt-0.5">{formatDisplayDate(c.issue_date)}</p>
+                              </div>
+
+                              <div>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Valid Until</p>
+                                <p className={`text-sm font-black mt-0.5 ${isActive ? 'text-emerald-400' : 'text-amber-300'}`}>
+                                  {formatDisplayDate(c.expiry_date)}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : studioVerification?.found && studioVerification.certificate ? (
                 /* Authoritative YARA Certificate Studio Verification Report */

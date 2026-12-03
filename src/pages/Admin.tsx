@@ -23,6 +23,7 @@ import AdminManagementSection from '../components/admin/AdminManagementSection';
 import { SiteContentAdminTab } from '../components/admin/SiteContentAdminTab';
 import YaraKidsAdminTab from '../components/admin/YaraKidsAdminTab';
 import FeedbacksTestimonialsAdminTab from '../components/admin/FeedbacksTestimonialsAdminTab';
+import IdCardManagementAdminTab from '../components/admin/IdCardManagementAdminTab';
 import ImpactGalleryAdminTab from '../components/admin/ImpactGalleryAdminTab';
 import { DataUploadManager } from '../components/admin/DataUploadManager';
 import ImageUploader from '../components/ImageUploader';
@@ -113,7 +114,7 @@ export default function Admin() {
     if (['site_content', 'shop_manager', 'org_posts', 'impact_gallery', 'feedbacks_testimonials'].includes(tab)) return 'webpage';
     if (['certificates_studio', 'learning_academy', 'resources_media', 'yara_kids', 'brainstorming', 'curriculum', 'lms_evaluations'].includes(tab)) return 'lms';
     if (['competitions', 'competition_teams', 'events', 'virtual_comp', 'yara_competition'].includes(tab)) return 'competitions';
-    if (['event_registrations', 'members', 'chapters', 'admin_management', 'equity_inclusion'].includes(tab)) return 'members';
+    if (['event_registrations', 'members', 'id_card_designer', 'chapters', 'admin_management', 'equity_inclusion'].includes(tab)) return 'members';
     return 'platform';
   };
 
@@ -1334,6 +1335,7 @@ export default function Admin() {
     ],
     members: [
       { id: 'members', label: 'Member Directory & IDs', icon: Users },
+      { id: 'id_card_designer', label: 'ID Card Designer & Cards', icon: CreditCard, badge: 'CR80 Studio' },
       { id: 'event_registrations', label: 'Bootcamp Registrations', icon: ShieldCheck, badge: '$10 Verified' },
       { id: 'chapters', label: 'Chapters & Clubs', icon: Building2 },
       { id: 'admin_management', label: 'Admins & Permissions', icon: UserPlus, badge: 'Council' },
@@ -2004,6 +2006,7 @@ export default function Admin() {
       <section className="bg-white rounded-[2.5rem] border border-slate-100 shadow-xl shadow-indigo-50/50 overflow-hidden">
         {activeTab === 'yara_kids' && <YaraKidsAdminTab />}
         {activeTab === 'feedbacks_testimonials' && <FeedbacksTestimonialsAdminTab />}
+        {activeTab === 'id_card_designer' && <IdCardManagementAdminTab />}
         {activeTab === 'events' && (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">

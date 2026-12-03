@@ -5837,3 +5837,145 @@ BEGIN
   BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mentor_session_logs; EXCEPTION WHEN OTHERS THEN NULL; END;
   BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mentorship_requests; EXCEPTION WHEN OTHERS THEN NULL; END;
 END $$;
+
+
+-- ==============================================================================
+-- 2026-12-03: DYNAMIC MEMBERSHIP ID CARD MANAGEMENT SYSTEM (CR80 DOUBLE-SIDED)
+-- ==============================================================================
+
+-- 1. Configurable Membership Roles (MEMBER, MENTOR, EXECUTIVE, TEACHER + custom)
+CREATE TABLE IF NOT EXISTS public.id_card_roles (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  role_key TEXT UNIQUE NOT NULL,
+  label TEXT NOT NULL,
+  prefix TEXT NOT NULL DEFAULT 'YARA-M',
+  badge_bg_color TEXT DEFAULT '#073B91',
+  badge_text_color TEXT DEFAULT '#FFFFFF',
+  sort_order INTEGER DEFAULT 0,
+  is_active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+INSERT INTO public.id_card_roles (role_key, label, prefix, badge_bg_color, badge_text_color, sort_order, is_active)
+VALUES
+  ('MEMBER', 'MEMBER', 'YARA-M', '#073B91', '#FFFFFF', 1, TRUE),
+  ('MENTOR', 'MENTOR', 'YARA-MT', '#0D9488', '#FFFFFF', 2, TRUE),
+  ('EXECUTIVE', 'EXECUTIVE', 'YARA-EX', '#B88318', '#FFFFFF', 3, TRUE),
+  ('TEACHER', 'TEACHER', 'YARA-TC', '#4F46E5', '#FFFFFF', 4, TRUE)
+ON CONFLICT (role_key) DO NOTHING;
+
+-- 2. ID Card Templates (Front & Back JSON configurations + version snapshots)
+CREATE TABLE IF NOT EXISTS public.id_card_templates (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  template_name TEXT NOT NULL,
+  role_key TEXT,
+  front_design_configuration JSONB NOT NULL,
+  back_design_configuration JSONB NOT NULL,
+  card_settings JSONB DEFAULT '{}'::jsonb,
+  version INTEGER DEFAULT 1,
+  version_history JSONB DEFAULT '[]'::jsonb,
+  is_default BOOLEAN DEFAULT FALSE,
+  created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 3. Issued Membership ID Cards (with immutable design_snapshot & secure verification_token)
+CREATE TABLE IF NOT EXISTS public.issued_id_cards (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  member_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  member_full_name TEXT NOT NULL,
+  member_photo_url TEXT,
+  card_number TEXT UNIQUE NOT NULL,
+  membership_role TEXT NOT NULL DEFAULT 'MEMBER',
+  verification_token TEXT UNIQUE NOT NULL,
+  template_id UUID REFERENCES public.id_card_templates(id) ON DELETE SET NULL,
+  issue_date DATE NOT NULL DEFAULT CURRENT_DATE,
+  expiry_date DATE NOT NULL,
+  card_status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (card_status IN ('ACTIVE', 'EXPIRED', 'REVOKED', 'SUSPENDED')),
+  show_photo_on_verify BOOLEAN DEFAULT TRUE,
+  design_snapshot JSONB NOT NULL,
+  reissue_count INTEGER DEFAULT 0,
+  revoked_reason TEXT,
+  issued_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_issued_id_cards_member ON public.issued_id_cards(member_id);
+CREATE INDEX IF NOT EXISTS idx_issued_id_cards_token ON public.issued_id_cards(verification_token);
+CREATE INDEX IF NOT EXISTS idx_issued_id_cards_number ON public.issued_id_cards(card_number);
+CREATE INDEX IF NOT EXISTS idx_issued_id_cards_status ON public.issued_id_cards(card_status);
+
+-- 4. ID Card System Configuration (Default validity period, contact info, serial counter)
+CREATE TABLE IF NOT EXISTS public.id_card_settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 5. ID Card Audit Logs (Full admin accountability trail)
+CREATE TABLE IF NOT EXISTS public.id_card_audit_logs (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  administrator_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  administrator_name TEXT,
+  card_id UUID REFERENCES public.issued_id_cards(id) ON DELETE SET NULL,
+  member_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  previous_values JSONB,
+  new_values JSONB,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_id_card_audit_created ON public.id_card_audit_logs(created_at DESC);
+
+-- 6. Row Level Security Policies
+ALTER TABLE public.id_card_roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.id_card_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.issued_id_cards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.id_card_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.id_card_audit_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read id_card_roles" ON public.id_card_roles;
+CREATE POLICY "Public read id_card_roles" ON public.id_card_roles FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage id_card_roles" ON public.id_card_roles;
+CREATE POLICY "Admins manage id_card_roles" ON public.id_card_roles FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Public read id_card_templates" ON public.id_card_templates;
+CREATE POLICY "Public read id_card_templates" ON public.id_card_templates FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage id_card_templates" ON public.id_card_templates;
+CREATE POLICY "Admins manage id_card_templates" ON public.id_card_templates FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Public verify issued_id_cards" ON public.issued_id_cards;
+CREATE POLICY "Public verify issued_id_cards" ON public.issued_id_cards FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage issued_id_cards" ON public.issued_id_cards;
+CREATE POLICY "Admins manage issued_id_cards" ON public.issued_id_cards FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Public read id_card_settings" ON public.id_card_settings;
+CREATE POLICY "Public read id_card_settings" ON public.id_card_settings FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admins manage id_card_settings" ON public.id_card_settings;
+CREATE POLICY "Admins manage id_card_settings" ON public.id_card_settings FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Admins read and insert id_card_audit_logs" ON public.id_card_audit_logs;
+CREATE POLICY "Admins read and insert id_card_audit_logs" ON public.id_card_audit_logs FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
