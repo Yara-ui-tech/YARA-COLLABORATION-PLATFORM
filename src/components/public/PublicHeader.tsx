@@ -6,6 +6,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { ASSETS } from '../../constants/assets';
 import { cn } from '../../lib/utils';
+import { isEconetExpoActive } from '../../utils/econetExpoCampaign';
 
 export default function PublicHeader() {
   const location = useLocation();
@@ -19,10 +20,12 @@ export default function PublicHeader() {
     userEmail === 'goyaracorp@gmail.com';
   const isMentor = profile?.role === 'mentor';
 
-  // Clean, focused primary navigation tabs (6 essential items)
+  // Clean, focused primary navigation tabs (6 essential items; Econet Expo auto-hides after 9 Dec 2026)
   const navLinks = [
     { label: 'Home', path: '/' },
-    { label: 'Expo Deck', path: '/expo' },
+    ...(isEconetExpoActive()
+      ? [{ label: 'Econet Expo', path: '/econet-expo' }]
+      : [{ label: 'Chapters', path: '/chapters' }]),
     { label: 'Academy', path: '/learn' },
     { label: 'Shop', path: '/shop' },
     { label: 'Competitions', path: '/competitions' },

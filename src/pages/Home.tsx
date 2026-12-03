@@ -15,8 +15,18 @@ import {
   Award,
   CheckCircle2,
   Building2,
-  QrCode
+  QrCode,
+  ExternalLink,
+  Calendar,
+  MapPin
 } from 'lucide-react';
+import {
+  ECONET_EXPO_DATES_LABEL,
+  ECONET_EXPO_REGISTER_DISPLAY,
+  ECONET_EXPO_REGISTER_URL,
+  ECONET_EXPO_VENUE,
+  isEconetExpoActive
+} from '../utils/econetExpoCampaign';
 import { DynamicSectionRenderer } from '../components/DynamicSectionRenderer';
 import { OrganizationPost } from '../types/organizationPosts';
 import { getOrganizationPosts } from '../services/organizationPostsService';
@@ -32,6 +42,7 @@ export default function Home() {
   const [recentPosts, setRecentPosts] = useState<OrganizationPost[]>([]);
   const [moduleCount, setModuleCount] = useState<number>(0);
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
+  const showEconetExpo = isEconetExpoActive();
 
   const showcaseCertificate = useMemo(
     () =>
@@ -116,17 +127,19 @@ export default function Home() {
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-18 text-center relative z-10 space-y-8">
           
-          {/* Featured Expo Showcase Pill */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <Link
-              to="/expo"
-              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#06143F]/90 hover:bg-[#073B91]/80 border border-[#D9A52B]/50 text-[#F5D77B] text-xs font-bold tracking-wider uppercase transition shadow-lg shadow-amber-500/10"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#F5D77B]" />
-              <span>Econet E-Novation Expo Showcase</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
+          {/* Featured Econet E-Novate Expo Pill (Auto-expires after 9 Dec 2026) */}
+          {showEconetExpo && (
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Link
+                to="/econet-expo"
+                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#C8102E]/90 to-[#073B91]/90 hover:brightness-110 border border-[#F5D77B]/60 text-white text-xs font-black tracking-wider uppercase transition shadow-lg shadow-red-600/20"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#F5D77B]" />
+                <span>Econet E-Novate Expo • 8–9 Dec 2026 • Get Your YARA Tag</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
 
           {/* Primary High-Impact Headline */}
           <div className="space-y-4">
@@ -200,6 +213,54 @@ export default function Home() {
 
         </div>
       </section>
+
+      {/* =========================================================================
+          1B. ECONET E-NOVATE EXPO 2026 MARKETING & YARA TAG SPOTLIGHT
+          (Automatically expires and disappears after 9 December 2026)
+         ========================================================================= */}
+      {showEconetExpo && (
+        <section className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-gradient-to-r from-[#06143F] via-[#0B2A6B] to-[#3B0A1A] border-2 border-[#D9A52B]/50 p-6 sm:p-8 shadow-2xl flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-wider">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#E51937] text-white">
+                  Free Registration
+                </span>
+                <span className="text-[#F5D77B] flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5" /> {ECONET_EXPO_DATES_LABEL}
+                </span>
+                <span className="text-slate-300 flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-red-400" /> {ECONET_EXPO_VENUE}
+                </span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                Join YARA at the Econet E-Novate Expo 2026!
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                Register for <strong className="text-white">FREE</strong> on <strong className="text-cyan-300">{ECONET_EXPO_REGISTER_DISPLAY}</strong>, then generate your official <strong className="text-[#F5D77B]">YARA × Econet Expo “I&apos;m Attending” Delegate Tag &amp; QR Accreditation</strong> showing you represent the Young Africans Robotics Association.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <a
+                href={ECONET_EXPO_REGISTER_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#EE1E3A] hover:brightness-110 text-white font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-red-600/30"
+              >
+                <span>Register Free</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+              <Link
+                to="/econet-expo"
+                className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
+              >
+                <Award className="w-4 h-4" />
+                <span>Get My YARA Tag</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* =========================================================================
           2. CORE ECOSYSTEM PILLARS (3 Clean Architectural Cards)
@@ -356,7 +417,7 @@ export default function Home() {
               Scaling Robotics &amp; AI Education Across Zimbabwe
             </h2>
             <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
-              Meeting us at the Econet E-Novation Expo? Explore our live exhibition deck or connect with our executive team to sponsor school robotics kits, provincial hubs, or zero-rated rural STEM learning.
+              Explore our live exhibition deck or connect with our executive team to sponsor school robotics kits, provincial hubs, or zero-rated rural STEM learning across Zimbabwe.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">

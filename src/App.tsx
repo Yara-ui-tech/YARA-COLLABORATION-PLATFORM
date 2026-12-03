@@ -43,6 +43,7 @@ import EducatorPortal from './pages/EducatorPortal';
 import YaraLiveHub from './pages/YaraLiveHub';
 import YaraKids from './pages/YaraKids';
 import ExpoShowcase from './pages/ExpoShowcase';
+import EconetEnovateExpo from './pages/EconetEnovateExpo';
 import { PortalProvider } from './context/PortalContext';
 import FriendlyPlatformGuide from './components/FriendlyPlatformGuide';
 
@@ -206,6 +207,9 @@ const AppContent = () => {
 
             {/* Public Events & Bootcamps */}
             <Route path="/events" element={<Events />} />
+            <Route path="/econet-expo" element={<EconetEnovateExpo />} />
+            <Route path="/enovate-expo" element={<EconetEnovateExpo />} />
+            <Route path="/econet-enovate" element={<EconetEnovateExpo />} />
             <Route path="/events/ai-for-educators" element={<AiForEducatorsBootcamp />} />
             <Route path="/events/ai-for-educators-bootcamp" element={<AiForEducatorsBootcamp />} />
             <Route path="/ai-for-educators" element={<AiForEducatorsBootcamp />} />

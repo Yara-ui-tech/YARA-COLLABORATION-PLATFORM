@@ -31,6 +31,7 @@ import { useQrCode } from '../utils/qrCodeHelper';
 import { YaraVectorCertificateRenderer } from '../components/certificates/YaraVectorCertificateRenderer';
 import { createDefaultYaraDesign } from '../services/yaraCertificateStudioService';
 import { YARA_OFFICIAL_BASE_URL, YARA_OFFICIAL_DOMAIN } from '../types/certificateDesigner';
+import { isEconetExpoActive } from '../utils/econetExpoCampaign';
 
 const TOTAL_SLIDES = 6;
 
@@ -139,7 +140,7 @@ export default function ExpoShowcase() {
 
           <span className="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-400/30 text-blue-200 text-[11px] font-bold">
             <Sparkles className="w-3.5 h-3.5 text-[#F5D77B]" />
-            <span>Econet E-Novation Expo Showcase</span>
+            <span>{isEconetExpoActive() ? 'Econet E-Novate Expo 2026 Showcase' : 'YARA Official Exhibition Showcase'}</span>
           </span>
         </div>
 
@@ -213,7 +214,7 @@ export default function ExpoShowcase() {
                 <div className="lg:col-span-8 space-y-6">
                   <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#D9A52B]/15 border border-[#D9A52B]/40 text-[#F5D77B] text-xs font-black tracking-widest uppercase">
                     <span className="w-2 h-2 rounded-full bg-[#F5D77B] animate-pulse" />
-                    <span>Official Exhibition • Econet E-Novation Expo</span>
+                    <span>{isEconetExpoActive() ? 'Official Exhibition • Econet E-Novate Expo 2026' : 'Official Continental STEM Showcase'}</span>
                   </div>
 
                   <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight uppercase leading-[0.98]">
