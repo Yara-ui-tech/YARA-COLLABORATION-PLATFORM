@@ -182,13 +182,23 @@ export default function Mentorship() {
   const computeMentorStats = useCallback(async () => {
     if (!user) return;
     try {
-      // 1. Fetch real reviews for this mentor from mentor_reviews
+      // 1. Fetch real reviews for this mentor from mentor_reviews (merge with local backup)
       const { data: revsData } = await supabase
         .from('mentor_reviews')
         .select('*')
         .eq('mentor_id', user.id);
 
-      const revList = revsData || [];
+      let localRevs: any[] = [];
+      try {
+        const raw = localStorage.getItem('yara_local_mentor_reviews');
+        if (raw) {
+          localRevs = JSON.parse(raw).filter((lr: any) => lr.mentor_id === user.id);
+        }
+      } catch {}
+
+      const dbRevList = revsData || [];
+      const dbRevIds = new Set(dbRevList.map((r: any) => String(r.id)));
+      const revList = [...dbRevList, ...localRevs.filter((lr: any) => !dbRevIds.has(String(lr.id)))];
       const reviewCount = revList.length;
       let calculatedRating = '0.0';
       if (reviewCount > 0) {
@@ -196,9 +206,22 @@ export default function Mentorship() {
         calculatedRating = (totalRating / reviewCount).toFixed(1);
       }
 
-      // 2. Fetch completed/accepted requests for this mentor
-      const acceptedOrCompleted = requests.filter(r => 
-        (r.mentor_id === user.id || r.mentor_id === profile?.id) &&
+      // 2. Fetch completed/accepted requests for this mentor (both state & DB)
+      let dbMentorReqs: any[] = [];
+      try {
+        const { data: reqRows } = await supabase
+          .from('mentorship_requests')
+          .select('*')
+          .eq('mentor_id', user.id);
+        if (reqRows) dbMentorReqs = reqRows;
+      } catch {}
+
+      const reqIdSeen = new Set(dbMentorReqs.map((r: any) => String(r.id)));
+      const combinedMentorReqs = [
+        ...dbMentorReqs,
+        ...requests.filter((r: any) => (r.mentor_id === user.id || r.mentor_id === profile?.id) && !reqIdSeen.has(String(r.id)))
+      ];
+      const acceptedOrCompleted = combinedMentorReqs.filter(r =>
         ['accepted', 'completed', 'scheduled', 'in_progress'].includes(r.status)
       );
       const uniqueRequesters = new Set(
@@ -227,6 +250,17 @@ export default function Mentorship() {
         }
       } catch {}
 
+      // 3b. Fetch delivered session assignments
+      let deliveredAssignmentsCount = 0;
+      try {
+        const { data: assignData } = await supabase
+          .from('session_assignments')
+          .select('id, status')
+          .eq('mentor_id', user.id)
+          .eq('status', 'delivered');
+        deliveredAssignmentsCount = (assignData || []).length;
+      } catch {}
+
       // 4. Fetch stipend slips received by this mentor
       let slips: any[] = [];
       try {
@@ -246,6 +280,7 @@ export default function Mentorship() {
         uniqueRequesters.size,
         acceptedOrCompleted.length,
         sessionLogs.length,
+        deliveredAssignmentsCount,
         Number(profile?.mentored_count) || 0
       );
 
@@ -396,52 +431,140 @@ export default function Mentorship() {
     }
   };
 
-  useEffect(() => {
-    const fetchMentors = async () => {
-      try {
-        const { data: mentorsData, error } = await supabase
+  const fetchMentors = useCallback(async () => {
+    try {
+      const [mentorsRes, reviewsRes, allProfilesRes, reqsRes, logsRes, assignsRes] = await Promise.all([
+        supabase
           .from('profiles')
           .select('*')
           .eq('role', 'mentor')
-          .order('created_at', { ascending: false });
-
-        if (error || !mentorsData) {
-          setMentors([]);
-          return;
-        }
-
-        // Fetch verified user reviews from mentor_reviews to compute real ratings
-        const { data: reviewsData } = await supabase
+          .order('created_at', { ascending: false }),
+        supabase
           .from('mentor_reviews')
           .select('*')
-          .order('created_at', { ascending: false });
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('profiles')
+          .select('id, display_name'),
+        supabase
+          .from('mentorship_requests')
+          .select('id, mentor_id, requester_id, requester_name, status'),
+        supabase
+          .from('mentor_session_logs')
+          .select('id, mentor_id'),
+        supabase
+          .from('session_assignments')
+          .select('id, mentor_id, status')
+          .eq('status', 'delivered')
+      ]);
 
-        const enriched = mentorsData.map((m: any) => {
-          const mentorReviews = (reviewsData || []).filter((r: any) => r.mentor_id === m.id);
-          const reviewCount = mentorReviews.length;
-          const totalScore = mentorReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 5), 0);
-          const avgRating = reviewCount > 0 ? Number((totalScore / reviewCount).toFixed(1)) : null;
-
-          return {
-            ...m,
-            rating: avgRating,
-            review_count: reviewCount,
-            reviews: mentorReviews.map((r: any) => ({
-              id: r.id,
-              student_name: r.learner_name || 'Verified Learner',
-              rating: Number(r.rating) || 5,
-              date: r.created_at ? new Date(r.created_at).toLocaleDateString() : 'Recent',
-              comment: r.comment || r.review_text || ''
-            }))
-          };
-        });
-
-        setMentors(enriched);
-      } catch (err) {
-        console.warn('Error fetching mentors:', err);
+      const mentorsData = mentorsRes.data;
+      if (mentorsRes.error || !mentorsData) {
         setMentors([]);
+        return;
       }
-    };
+
+      const profileNameMap: Record<string, string> = {};
+      (allProfilesRes.data || []).forEach((p: any) => {
+        if (p?.id && p?.display_name) profileNameMap[p.id] = p.display_name;
+      });
+
+      // Merge DB + local reviews
+      let localReviews: any[] = [];
+      try {
+        const raw = localStorage.getItem('yara_local_mentor_reviews');
+        if (raw) localReviews = JSON.parse(raw);
+      } catch {}
+      const dbRevs = reviewsRes.data || [];
+      const dbRevIds = new Set(dbRevs.map((r: any) => String(r.id)));
+      const allReviews = [
+        ...dbRevs,
+        ...localReviews.filter((lr: any) => !dbRevIds.has(String(lr.id)))
+      ].sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+      // Merge DB + local mentorship requests
+      let localReqs: any[] = [];
+      try {
+        const raw = localStorage.getItem('yara_local_mentorship_requests');
+        if (raw) localReqs = JSON.parse(raw);
+      } catch {}
+      const dbReqs = reqsRes.data || [];
+      const dbReqIds = new Set(dbReqs.map((r: any) => String(r.id)));
+      const allReqs = [
+        ...dbReqs,
+        ...localReqs.filter((lr: any) => !dbReqIds.has(String(lr.id)))
+      ];
+
+      // Merge DB + local session logs
+      let localLogs: any[] = [];
+      try {
+        const raw = localStorage.getItem('yara_mentor_session_logs');
+        if (raw) localLogs = JSON.parse(raw);
+      } catch {}
+      const dbLogs = logsRes.data || [];
+      const dbLogIds = new Set(dbLogs.map((l: any) => String(l.id)));
+      const allLogs = [
+        ...dbLogs,
+        ...localLogs.filter((ll: any) => !dbLogIds.has(String(ll.id)))
+      ];
+
+      const deliveredAssigns = assignsRes.data || [];
+
+      const enriched = mentorsData.map((m: any) => {
+        const mentorReviews = allReviews.filter(
+          (r: any) =>
+            String(r.mentor_id || '') === String(m.id) ||
+            (!r.mentor_id && r.mentor_name && m.display_name && r.mentor_name.toLowerCase() === m.display_name.toLowerCase())
+        );
+        const reviewCount = mentorReviews.length;
+        const totalScore = mentorReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 5), 0);
+        const avgRating = reviewCount > 0 ? Number((totalScore / reviewCount).toFixed(1)) : null;
+
+        const mentorReqs = allReqs.filter(
+          (r: any) =>
+            String(r.mentor_id || '') === String(m.id) &&
+            ['accepted', 'completed', 'scheduled', 'in_progress'].includes(r.status)
+        );
+        const uniqueMentees = new Set(mentorReqs.map((r: any) => r.requester_id || r.requester_name).filter(Boolean));
+        const mentorLogsCount = allLogs.filter((l: any) => String(l.mentor_id || '') === String(m.id)).length;
+        const mentorDeliveredCount = deliveredAssigns.filter((a: any) => String(a.mentor_id || '') === String(m.id)).length;
+
+        const computedMentoredCount = Math.max(
+          Number(m.mentored_count) || 0,
+          uniqueMentees.size,
+          mentorReqs.length,
+          mentorLogsCount,
+          mentorDeliveredCount
+        );
+
+        return {
+          ...m,
+          mentored_count: computedMentoredCount,
+          rating: avgRating,
+          review_count: reviewCount,
+          reviews: mentorReviews.map((r: any) => ({
+            id: r.id,
+            student_name:
+              r.learner_name ||
+              r.student_name ||
+              (r.student_id && profileNameMap[r.student_id]) ||
+              (r.learner_id && profileNameMap[r.learner_id]) ||
+              'Verified Learner',
+            rating: Number(r.rating) || 5,
+            date: r.created_at ? new Date(r.created_at).toLocaleDateString() : 'Recent',
+            comment: r.comment || r.review_text || ''
+          }))
+        };
+      });
+
+      setMentors(enriched);
+    } catch (err) {
+      console.warn('Error fetching mentors:', err);
+      setMentors([]);
+    }
+  }, []);
+
+  useEffect(() => {
 
     const fetchRequests = async () => {
       if (!user) return;
@@ -546,6 +669,13 @@ export default function Mentorship() {
         .channel(uniqueTopic)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorship_requests' }, () => {
           fetchRequests();
+          fetchMentors();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_reviews' }, () => {
+          fetchMentors();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_session_logs' }, () => {
+          fetchMentors();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorship_messages' }, (payload: any) => {
           try {
@@ -563,14 +693,23 @@ export default function Mentorship() {
       console.warn('Mentorship realtime subscription notice:', e);
     }
 
+    const handleLocalSync = () => {
+      fetchMentors();
+      fetchRequests();
+    };
+    window.addEventListener('yara_mentor_review_updated', handleLocalSync);
+    window.addEventListener('yara_mentorship_updated', handleLocalSync);
+
     return () => {
+      window.removeEventListener('yara_mentor_review_updated', handleLocalSync);
+      window.removeEventListener('yara_mentorship_updated', handleLocalSync);
       if (requestsSubscription) {
         try {
           supabase.removeChannel(requestsSubscription);
         } catch { }
       }
     };
-  }, [user, profile?.role]);
+  }, [user, profile?.role, fetchMentors]);
 
   const startLiveSession = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -735,10 +874,12 @@ export default function Mentorship() {
     try {
       await supabase
         .from('mentorship_requests')
-        .update({ status })
+        .update({ status, updated_at: new Date().toISOString() })
         .eq('id', requestId);
 
-      setRequests(prev => prev.map(r => r.id === requestId ? { ...r, status } : r));
+      const targetReq = requests.find(r => r.id === requestId);
+      const updatedRequests = requests.map(r => r.id === requestId ? { ...r, status } : r);
+      setRequests(updatedRequests);
 
       try {
         const raw = localStorage.getItem('yara_local_mentorship_requests');
@@ -748,6 +889,36 @@ export default function Mentorship() {
           localStorage.setItem('yara_local_mentorship_requests', JSON.stringify(updated));
         }
       } catch { }
+
+      // When a mentor accepts or completes a mentorship session, persist their updated mentored_count immediately
+      const targetMentorId = targetReq?.mentor_id || (profile?.role === 'mentor' ? user?.id : null);
+      if ((status === 'accepted' || status === 'completed') && targetMentorId) {
+        try {
+          const acceptedForMentor = updatedRequests.filter(
+            r => String(r.mentor_id) === String(targetMentorId) && ['accepted', 'completed', 'scheduled', 'in_progress'].includes(r.status)
+          );
+          const existingMentor = mentors.find(m => String(m.id) === String(targetMentorId));
+          const newMentoredCount = Math.max(
+            Number(existingMentor?.mentored_count || 0),
+            Number(profile?.id === targetMentorId ? profile?.mentored_count || 0 : 0),
+            acceptedForMentor.length
+          );
+
+          await supabase
+            .from('profiles')
+            .update({ mentored_count: newMentoredCount, updated_at: new Date().toISOString() })
+            .eq('id', targetMentorId);
+
+          setMentors(prev => prev.map(m => String(m.id) === String(targetMentorId) ? { ...m, mentored_count: newMentoredCount } : m));
+          if (profile?.id === targetMentorId) {
+            setMentorStats(prev => ({ ...prev, mentoredCount: Math.max(prev.mentoredCount, newMentoredCount) }));
+            if (refreshProfile) refreshProfile().catch(() => {});
+          }
+          window.dispatchEvent(new Event('yara_mentorship_updated'));
+        } catch (cntErr) {
+          console.warn('Notice syncing mentored_count:', cntErr);
+        }
+      }
 
       // Add system message to the request conversation
       await supabase.from('mentorship_messages').insert({
@@ -759,6 +930,7 @@ export default function Mentorship() {
       });
 
       fetchMessagesForRequest(requestId);
+      fetchMentors();
     } catch (error) {
       console.error('Error updating status:', error);
     }
@@ -914,21 +1086,68 @@ Possible causes:
     setLoading(true);
     try {
       const reviewerName = profile?.display_name || user?.email?.split('@')[0] || reviewGuestName.trim() || 'Verified Learner';
+      const nowIso = new Date().toISOString();
+      const localRevId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `mrev-${Date.now()}`;
+      const cleanReqId = isReviewing.id?.startsWith('rev-') ? null : isReviewing.id;
+
       const insertRecord: any = {
         mentor_id: isReviewing.mentor_id,
         student_id: user?.id || null,
-        request_id: isReviewing.id?.startsWith('rev-') ? null : isReviewing.id,
+        request_id: cleanReqId,
         mentor_name: isReviewing.mentor_name || 'Mentor',
+        learner_id: user?.id || null,
         learner_name: reviewerName,
         rating: reviewRating,
-        comment: reviewComment,
-        review_text: reviewComment,
+        comment: reviewComment.trim(),
+        review_text: reviewComment.trim(),
         is_approved: true
       };
 
-      const { error } = await supabase.from('mentor_reviews').insert(insertRecord);
+      let { data: insertedRow, error } = await supabase
+        .from('mentor_reviews')
+        .insert(insertRecord)
+        .select()
+        .maybeSingle();
+
       if (error) {
-        console.warn('DB error inserting review, continuing with local update:', error);
+        // Fallback retry with core columns if extended columns are not migrated on DB yet
+        const coreRecord: any = {
+          mentor_id: isReviewing.mentor_id,
+          student_id: user?.id || null,
+          request_id: cleanReqId,
+          rating: reviewRating,
+          comment: reviewComment.trim()
+        };
+        const retryRes = await supabase
+          .from('mentor_reviews')
+          .insert(coreRecord)
+          .select()
+          .maybeSingle();
+        insertedRow = retryRes.data;
+        error = retryRes.error;
+      }
+
+      const savedReview = {
+        ...(insertedRow || {}),
+        id: insertedRow?.id || localRevId,
+        mentor_id: isReviewing.mentor_id,
+        student_id: user?.id || null,
+        mentor_name: isReviewing.mentor_name || 'Mentor',
+        learner_name: reviewerName,
+        student_name: reviewerName,
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+        review_text: reviewComment.trim(),
+        created_at: insertedRow?.created_at || nowIso
+      };
+
+      // Persist local backup if DB write hit RLS/schema warning so it never disappears
+      if (error) {
+        console.warn('DB error inserting review, storing locally:', error);
+        try {
+          const existing = JSON.parse(localStorage.getItem('yara_local_mentor_reviews') || '[]');
+          localStorage.setItem('yara_local_mentor_reviews', JSON.stringify([savedReview, ...existing]));
+        } catch {}
       }
 
       // Recompute target mentor's real rating in profiles table
@@ -941,7 +1160,7 @@ Possible causes:
           const avg = Number((mReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 5), 0) / mReviews.length).toFixed(1));
           await supabase
             .from('profiles')
-            .update({ rating: avg, updated_at: new Date().toISOString() })
+            .update({ rating: avg, updated_at: nowIso })
             .eq('id', isReviewing.mentor_id);
         }
       } catch (rErr) {
@@ -952,44 +1171,10 @@ Possible causes:
         computeMentorStats();
       }
 
-      // Re-fetch mentor records to update real rating and review counts live
-      try {
-        const { data: mentorsData } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('role', 'mentor')
-          .order('created_at', { ascending: false });
-
-        const { data: reviewsData } = await supabase
-          .from('mentor_reviews')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (mentorsData) {
-          const enriched = mentorsData.map((m: any) => {
-            const mentorReviews = (reviewsData || []).filter((r: any) => r.mentor_id === m.id);
-            const reviewCount = mentorReviews.length;
-            const totalScore = mentorReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 5), 0);
-            const avgRating = reviewCount > 0 ? Number((totalScore / reviewCount).toFixed(1)) : null;
-
-            return {
-              ...m,
-              rating: avgRating,
-              review_count: reviewCount,
-              reviews: mentorReviews.map((r: any) => ({
-                id: r.id,
-                student_name: r.learner_name || 'Verified Learner',
-                rating: Number(r.rating) || 5,
-                date: r.created_at ? new Date(r.created_at).toLocaleDateString() : 'Recent',
-                comment: r.comment || r.review_text || ''
-              }))
-            };
-          });
-          setMentors(enriched);
-        }
-      } catch (fErr) {
-        console.warn('Notice re-fetching mentors:', fErr);
-      }
+      // Re-fetch mentor records and auto-expand the reviewed mentor's reviews accordion
+      await fetchMentors();
+      setExpandedReviewsMentorId(isReviewing.mentor_id);
+      window.dispatchEvent(new Event('yara_mentor_review_updated'));
 
       alert('Thank you! Your rating and review have been submitted successfully.');
       setIsReviewing(null);
@@ -1121,6 +1306,9 @@ Possible causes:
       if (refreshProfile) {
         await refreshProfile();
       }
+
+      await fetchMentors();
+      window.dispatchEvent(new Event('yara_mentorship_updated'));
 
       alert(`✨ Session Logged Successfully!\n\nSubject: ${logSessionId}\nCommission Earned: +$${amountVal.toFixed(2)} USD\nUpdated Total Mentored: ${newCount} students\n\nYour dashboard metrics and balance have been automatically updated in real-time.`);
       setShowLogSessionModal(false);

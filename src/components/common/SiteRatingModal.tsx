@@ -42,28 +42,49 @@ export const SiteRatingModal: React.FC<Props> = ({ isOpen, onClose, onSubmitted 
     const authorName = profile?.display_name || user?.email?.split('@')[0] || guestName.trim() || 'YARA Community Member';
     const authorEmail = user?.email || guestEmail.trim() || '';
 
+    const localId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `fb-${Date.now()}`;
+    const cleanMessage = message.trim();
     const payload = {
       user_id: user?.id || null,
       user_name: authorName,
-      user_email: authorEmail,
+      user_email: authorEmail || null,
       category,
       rating,
-      message: message.trim(),
-      created_at: new Date().toISOString()
+      message: cleanMessage,
+      content: cleanMessage
     };
 
-    // Store in LocalStorage fallback
+    // Store in Supabase feedback table (fallback to core columns if content column is not yet migrated)
+    let dbFailed = false;
     try {
-      const stored = JSON.parse(localStorage.getItem('yara_platform_feedback') || '[]');
-      localStorage.setItem('yara_platform_feedback', JSON.stringify([payload, ...stored]));
-    } catch {}
-
-    // Store in Supabase feedback table
-    try {
-      await supabase.from('feedback').insert(payload);
+      const { error } = await supabase.from('feedback').insert(payload);
+      if (error) {
+        const { error: retryErr } = await supabase.from('feedback').insert({
+          user_id: user?.id || null,
+          user_name: authorName,
+          user_email: authorEmail || null,
+          category,
+          rating,
+          message: cleanMessage
+        });
+        if (retryErr) {
+          dbFailed = true;
+          console.warn('Feedback supabase insert error, stored locally:', retryErr);
+        }
+      }
     } catch (err) {
+      dbFailed = true;
       console.warn('Feedback supabase insert error, stored locally:', err);
     }
+
+    if (dbFailed) {
+      try {
+        const stored = JSON.parse(localStorage.getItem('yara_platform_feedback') || '[]');
+        localStorage.setItem('yara_platform_feedback', JSON.stringify([{ ...payload, id: localId, created_at: new Date().toISOString() }, ...stored]));
+      } catch {}
+    }
+
+    window.dispatchEvent(new Event('yara_feedback_submitted'));
 
     setSubmitting(false);
     setSubmitted(true);

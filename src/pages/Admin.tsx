@@ -198,8 +198,37 @@ export default function Admin() {
 
   useEffect(() => {
     if (!isAdmin) return;
-    if (activeTab === 'members') fetchUsers();
-    if (activeTab === 'mentorship') fetchMentorshipRequests();
+    if (activeTab === 'members') {
+      fetchUsers();
+      const handleSync = () => fetchUsers();
+      window.addEventListener('yara_mentor_review_updated', handleSync);
+      window.addEventListener('yara_mentorship_updated', handleSync);
+      return () => {
+        window.removeEventListener('yara_mentor_review_updated', handleSync);
+        window.removeEventListener('yara_mentorship_updated', handleSync);
+      };
+    }
+    if (activeTab === 'mentorship') {
+      fetchMentorshipRequests();
+      let ch: any = null;
+      try {
+        const topic = `admin_mentorship_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        ch = supabase
+          .channel(topic)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'mentorship_requests' }, () => {
+            fetchMentorshipRequests();
+          })
+          .subscribe();
+      } catch { }
+      const handleSync = () => fetchMentorshipRequests();
+      window.addEventListener('yara_mentorship_updated', handleSync);
+      return () => {
+        window.removeEventListener('yara_mentorship_updated', handleSync);
+        if (ch) {
+          try { supabase.removeChannel(ch); } catch { }
+        }
+      };
+    }
     if (activeTab === 'reviews') {
       fetchMentorReviews();
       let ch: any = null;
@@ -212,7 +241,10 @@ export default function Admin() {
           })
           .subscribe();
       } catch { }
+      const handleSync = () => fetchMentorReviews();
+      window.addEventListener('yara_mentor_review_updated', handleSync);
       return () => {
+        window.removeEventListener('yara_mentor_review_updated', handleSync);
         if (ch) {
           try { supabase.removeChannel(ch); } catch { }
         }
@@ -327,16 +359,96 @@ export default function Admin() {
 
   const fetchUsers = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, display_name, email, member_id, role, registration_paid, subscription_expires_at, is_halted, created_at, rating, mentored_count, total_commission')
-      .order('created_at', { ascending: false });
+    try {
+      const [usersRes, reviewsRes, reqsRes, logsRes, assignsRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, display_name, email, member_id, role, registration_paid, subscription_expires_at, is_halted, created_at, rating, mentored_count, total_commission')
+          .order('created_at', { ascending: false }),
+        supabase.from('mentor_reviews').select('id, mentor_id, mentor_name, rating'),
+        supabase.from('mentorship_requests').select('id, mentor_id, requester_id, requester_name, status'),
+        supabase.from('mentor_session_logs').select('id, mentor_id, amount_received'),
+        supabase.from('session_assignments').select('id, mentor_id, status').eq('status', 'delivered')
+      ]);
 
-    if (error) {
-      console.error('Error fetching users:', error);
+      if (usersRes.error) {
+        console.error('Error fetching users:', usersRes.error);
+        setErrorMessage('Failed to load users.');
+        setLoading(false);
+        return;
+      }
+
+      let localRevs: any[] = [];
+      let localReqs: any[] = [];
+      let localLogs: any[] = [];
+      try {
+        const r1 = localStorage.getItem('yara_local_mentor_reviews');
+        if (r1) localRevs = JSON.parse(r1);
+        const r2 = localStorage.getItem('yara_local_mentorship_requests');
+        if (r2) localReqs = JSON.parse(r2);
+        const r3 = localStorage.getItem('yara_mentor_session_logs');
+        if (r3) localLogs = JSON.parse(r3);
+      } catch {}
+
+      const dbRevs = reviewsRes.data || [];
+      const dbRevIds = new Set(dbRevs.map((r: any) => String(r.id)));
+      const allRevs = [...dbRevs, ...localRevs.filter((lr: any) => !dbRevIds.has(String(lr.id)))];
+
+      const dbReqs = reqsRes.data || [];
+      const dbReqIds = new Set(dbReqs.map((r: any) => String(r.id)));
+      const allReqs = [...dbReqs, ...localReqs.filter((lr: any) => !dbReqIds.has(String(lr.id)))];
+
+      const dbLogs = logsRes.data || [];
+      const dbLogIds = new Set(dbLogs.map((l: any) => String(l.id)));
+      const allLogs = [...dbLogs, ...localLogs.filter((ll: any) => !dbLogIds.has(String(ll.id)))];
+
+      const deliveredAssigns = assignsRes.data || [];
+
+      const enrichedUsers = (usersRes.data || []).map((u: any) => {
+        if (u.role !== 'mentor') return u;
+
+        const mRevs = allRevs.filter(
+          (r: any) =>
+            String(r.mentor_id || '') === String(u.id) ||
+            (!r.mentor_id && r.mentor_name && u.display_name && r.mentor_name.toLowerCase() === u.display_name.toLowerCase())
+        );
+        const avgRating =
+          mRevs.length > 0
+            ? Number((mRevs.reduce((sum: number, r: any) => sum + Number(r.rating || 5), 0) / mRevs.length).toFixed(1))
+            : Number(u.rating || 0);
+
+        const mReqs = allReqs.filter(
+          (r: any) =>
+            String(r.mentor_id || '') === String(u.id) &&
+            ['accepted', 'completed', 'scheduled', 'in_progress'].includes(r.status)
+        );
+        const mLogs = allLogs.filter((l: any) => String(l.mentor_id || '') === String(u.id));
+        const mDelivered = deliveredAssigns.filter((a: any) => String(a.mentor_id || '') === String(u.id)).length;
+        const uniqueMentees = new Set(mReqs.map((r: any) => r.requester_id || r.requester_name).filter(Boolean)).size;
+
+        const computedMentored = Math.max(
+          Number(u.mentored_count) || 0,
+          uniqueMentees,
+          mReqs.length,
+          mLogs.length,
+          mDelivered
+        );
+
+        const logsSum = mLogs.reduce((sum: number, l: any) => sum + (Number(l.amount_received) || 0), 0);
+        const computedCommission = Math.max(Number(u.total_commission) || 0, logsSum);
+
+        return {
+          ...u,
+          rating: avgRating,
+          mentored_count: computedMentored,
+          total_commission: Number(computedCommission.toFixed(2))
+        };
+      });
+
+      setUsers(enrichedUsers);
+    } catch (err) {
+      console.error('Error enriching users:', err);
       setErrorMessage('Failed to load users.');
-    } else {
-      setUsers(data || []);
     }
     setLoading(false);
   };
@@ -344,20 +456,29 @@ export default function Admin() {
   const fetchMentorshipRequests = async () => {
     setLoading(true);
     try {
-      // 1. Try querying with join
-      let reqData: any[] = [];
-      const { data, error } = await supabase
-        .from('mentorship_requests')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [reqRes, profRes] = await Promise.all([
+        supabase
+          .from('mentorship_requests')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('profiles')
+          .select('id, display_name')
+      ]);
 
-      if (error) {
-        console.warn('DB error fetching mentorship requests:', error);
-      } else if (data) {
-        reqData = data;
+      const profileNameMap: Record<string, string> = {};
+      (profRes.data || []).forEach((p: any) => {
+        if (p?.id && p?.display_name) profileNameMap[p.id] = p.display_name;
+      });
+
+      let reqData: any[] = [];
+      if (reqRes.error) {
+        console.warn('DB error fetching mentorship requests:', reqRes.error);
+      } else if (reqRes.data) {
+        reqData = reqRes.data;
       }
 
-      // 2. Fallback to local storage if empty or network/RLS issues
+      // Fallback to local storage if empty or network/RLS issues
       let localReqs: any[] = [];
       try {
         const raw = localStorage.getItem('yara_local_mentorship_requests');
@@ -367,17 +488,16 @@ export default function Admin() {
       const dbIds = new Set(reqData.map(r => r.id));
       const combined = [...reqData, ...localReqs.filter(lr => !dbIds.has(lr.id))];
 
-      // Enrich with mentor display name if not already set
+      // Enrich with mentor and requester display names from profiles map if missing
       const formatted = combined.map((r: any) => ({
         ...r,
-        mentor_name: r.mentor_name || r.mentor?.display_name || 'Assigned Mentor',
-        requester_name: r.requester_name || 'Student / Learner'
+        mentor_name: r.mentor_name || (r.mentor_id && profileNameMap[r.mentor_id]) || r.mentor?.display_name || 'Assigned Mentor',
+        requester_name: r.requester_name || (r.requester_id && profileNameMap[r.requester_id]) || 'Student / Learner'
       }));
 
       setMentorshipRequests(formatted);
     } catch (err: any) {
       console.error('Error fetching requests:', err);
-      // Fallback cleanly from local storage without showing error alert
       try {
         const raw = localStorage.getItem('yara_local_mentorship_requests');
         if (raw) {
@@ -390,6 +510,48 @@ export default function Admin() {
       setErrorMessage('Failed to load mentorship requests.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAdminUpdateMentorshipStatus = async (req: MentorshipRequest, newStatus: 'accepted' | 'completed' | 'declined') => {
+    try {
+      await supabase
+        .from('mentorship_requests')
+        .update({ status: newStatus, updated_at: new Date().toISOString() })
+        .eq('id', req.id);
+
+      const updatedList = mentorshipRequests.map(r => r.id === req.id ? { ...r, status: newStatus } : r);
+      setMentorshipRequests(updatedList);
+
+      try {
+        const raw = localStorage.getItem('yara_local_mentorship_requests');
+        if (raw) {
+          const parsed = JSON.parse(raw).map((r: any) => r.id === req.id ? { ...r, status: newStatus } : r);
+          localStorage.setItem('yara_local_mentorship_requests', JSON.stringify(parsed));
+        }
+      } catch {}
+
+      if ((newStatus === 'accepted' || newStatus === 'completed') && req.mentor_id) {
+        const acceptedForMentor = updatedList.filter(
+          r => String(r.mentor_id) === String(req.mentor_id) && ['accepted', 'completed'].includes(r.status)
+        ).length;
+        const { data: mProf } = await supabase
+          .from('profiles')
+          .select('mentored_count')
+          .eq('id', req.mentor_id)
+          .maybeSingle();
+        const nextCount = Math.max(Number(mProf?.mentored_count || 0), acceptedForMentor);
+        await supabase
+          .from('profiles')
+          .update({ mentored_count: nextCount, updated_at: new Date().toISOString() })
+          .eq('id', req.mentor_id);
+      }
+
+      window.dispatchEvent(new Event('yara_mentorship_updated'));
+      setSuccessMessage(`Mentorship status updated to ${newStatus.toUpperCase()}.`);
+      setTimeout(() => setSuccessMessage(null), 3000);
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Failed to update mentorship status.');
     }
   };
 
@@ -784,25 +946,58 @@ export default function Admin() {
 
   const fetchMentorReviews = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('mentor_reviews')
-      .select(`
-        *,
-        mentor:profiles!mentor_id(display_name),
-        student:profiles!student_id(display_name)
-      `)
-      .order('created_at', { ascending: false });
+    try {
+      const [revRes, profRes] = await Promise.all([
+        supabase
+          .from('mentor_reviews')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('profiles')
+          .select('id, display_name')
+      ]);
 
-    if (error) {
-      console.error('Error fetching reviews:', error);
+      const profileMap: Record<string, string> = {};
+      (profRes.data || []).forEach((p: any) => {
+        if (p?.id && p?.display_name) profileMap[p.id] = p.display_name;
+      });
+
+      const dbRevs = !revRes.error && revRes.data ? revRes.data : [];
+
+      let localRevs: any[] = [];
+      try {
+        const raw = localStorage.getItem('yara_local_mentor_reviews');
+        if (raw) localRevs = JSON.parse(raw);
+      } catch {}
+
+      const dbIds = new Set(dbRevs.map((r: any) => String(r.id)));
+      const merged = [
+        ...dbRevs,
+        ...localRevs.filter((lr: any) => !dbIds.has(String(lr.id)))
+      ];
+
+      const formatted = merged
+        .map((r: any) => ({
+          ...r,
+          mentor_name:
+            r.mentor_name ||
+            (r.mentor_id && profileMap[r.mentor_id]) ||
+            'YARA Mentor',
+          student_name:
+            r.learner_name ||
+            r.student_name ||
+            (r.student_id && profileMap[r.student_id]) ||
+            (r.learner_id && profileMap[r.learner_id]) ||
+            'YARA Learner',
+          rating: Number(r.rating) || 5,
+          comment: r.comment || r.review_text || ''
+        }))
+        .sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+      setMentorReviews(formatted);
+    } catch (err) {
+      console.error('Error fetching reviews:', err);
       setErrorMessage('Failed to load reviews.');
-    } else {
-      const formatted = data?.map((r: any) => ({
-        ...r,
-        mentor_name: r.mentor?.display_name || 'Unknown Mentor',
-        student_name: r.student?.display_name || 'Unknown Student'
-      }));
-      setMentorReviews(formatted || []);
     }
     setLoading(false);
   };
@@ -1122,7 +1317,7 @@ export default function Admin() {
       { id: 'shop_manager', label: 'Hardware Shop & Pricing', icon: ShoppingBag, badge: 'Store' },
       { id: 'org_posts', label: 'News & Official Dispatches', icon: Send, badge: 'Press' },
       { id: 'impact_gallery', label: 'Media & Photo Galleries', icon: Award },
-      { id: 'feedbacks_testimonials', label: 'Testimonials & Reviews', icon: Heart },
+      { id: 'feedbacks_testimonials', label: 'Platform Feedback & Reviews', icon: Heart, badge: 'Live' },
     ],
     lms: [
       { id: 'certificates_studio', label: 'Certificates Designer & Unlock Hub', icon: Award, badge: 'Studio' },
@@ -1150,6 +1345,7 @@ export default function Admin() {
       { id: 'data_uploads', label: 'Bulk Data Ingestion (CSV)', icon: Upload, badge: 'Staging' },
       { id: 'impact_ledger', label: 'M&E Audit Ledger (CSV)', icon: DollarSign, badge: 'Audited' },
       { id: 'mentorship', label: 'Mentorship Requests', icon: MessageSquare },
+      { id: 'reviews', label: 'Mentor Reviews & Ratings', icon: Star, badge: 'Live' },
       { id: 'live', label: 'Live Session Approvals', icon: Video },
       { id: 'settings', label: 'Platform & Launch Settings', icon: Save },
     ],
@@ -2091,34 +2287,56 @@ export default function Admin() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/50 text-slate-500 text-xs font-black uppercase tracking-widest">
-                  <th className="px-8 py-4">Student</th>
-                  <th className="px-8 py-4">Mentor</th>
-                  <th className="px-8 py-4">Status</th>
-                  <th className="px-8 py-4">Message</th>
-                  <th className="px-8 py-4">Date</th>
+                  <th className="px-6 py-4">Student</th>
+                  <th className="px-6 py-4">Mentor</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4">Message</th>
+                  <th className="px-6 py-4">Date</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {loading ? (
-                  <tr><td colSpan={5} className="p-12 text-center"><Loader2 className="animate-spin mx-auto" /></td></tr>
+                  <tr><td colSpan={6} className="p-12 text-center"><Loader2 className="animate-spin mx-auto" /></td></tr>
                 ) : mentorshipRequests.length === 0 ? (
-                  <tr><td colSpan={5} className="p-12 text-center text-slate-400">No mentorship requests yet.</td></tr>
+                  <tr><td colSpan={6} className="p-12 text-center text-slate-400">No mentorship requests yet.</td></tr>
                 ) : (
                   mentorshipRequests.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-8 py-6 font-bold text-slate-900">{r.requester_name}</td>
-                      <td className="px-8 py-6 font-bold text-indigo-600">{r.mentor_name}</td>
-                      <td className="px-8 py-6">
+                      <td className="px-6 py-5 font-bold text-slate-900">{r.requester_name}</td>
+                      <td className="px-6 py-5 font-bold text-indigo-600">{r.mentor_name}</td>
+                      <td className="px-6 py-5">
                         <span className={cn(
                           "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest",
-                          r.status === 'accepted' ? "bg-emerald-50 text-emerald-600" :
+                          r.status === 'completed' ? "bg-emerald-100 text-emerald-700" :
+                          r.status === 'accepted' ? "bg-indigo-50 text-indigo-600" :
                             r.status === 'pending' ? "bg-amber-50 text-amber-600" : "bg-slate-50 text-slate-600"
                         )}>
                           {r.status}
                         </span>
                       </td>
-                      <td className="px-8 py-6 text-sm text-slate-500 max-w-xs truncate">{r.message}</td>
-                      <td className="px-8 py-6 text-xs text-slate-400">{new Date(r.created_at).toLocaleDateString()}</td>
+                      <td className="px-6 py-5 text-sm text-slate-600 max-w-md">{r.message}</td>
+                      <td className="px-6 py-5 text-xs text-slate-400">{new Date(r.created_at).toLocaleDateString()}</td>
+                      <td className="px-6 py-5 text-right space-x-2 whitespace-nowrap">
+                        {r.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => handleAdminUpdateMentorshipStatus(r, 'accepted')}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer"
+                          >
+                            Accept
+                          </button>
+                        )}
+                        {r.status !== 'completed' && (
+                          <button
+                            type="button"
+                            onClick={() => handleAdminUpdateMentorshipStatus(r, 'completed')}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold cursor-pointer"
+                          >
+                            Mark Mentored
+                          </button>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -2133,7 +2351,7 @@ export default function Admin() {
               <thead>
                 <tr className="bg-slate-50/50 text-slate-500 text-xs font-black uppercase tracking-widest">
                   <th className="px-8 py-4">Mentor</th>
-                  <th className="px-8 py-4">Student</th>
+                  <th className="px-8 py-4">Student / Reviewer</th>
                   <th className="px-8 py-4">Rating</th>
                   <th className="px-8 py-4">Comment</th>
                   <th className="px-8 py-4">Date</th>
@@ -2143,7 +2361,7 @@ export default function Admin() {
                 {loading ? (
                   <tr><td colSpan={5} className="p-12 text-center"><Loader2 className="animate-spin mx-auto" /></td></tr>
                 ) : mentorReviews.length === 0 ? (
-                  <tr><td colSpan={5} className="p-12 text-center text-slate-400">No reviews yet.</td></tr>
+                  <tr><td colSpan={5} className="p-12 text-center text-slate-400">No mentor reviews yet.</td></tr>
                 ) : (
                   mentorReviews.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50/50 transition-colors">
@@ -2152,12 +2370,15 @@ export default function Admin() {
                       <td className="px-8 py-6">
                         <div className="flex items-center text-amber-400">
                           {[...Array(5)].map((_, i) => (
-                            <Star key={i} className={cn("w-3 h-3 fill-current", i >= r.rating && "text-slate-200")} />
+                            <Star key={i} className={cn("w-3.5 h-3.5 fill-current", i >= r.rating && "text-slate-200")} />
                           ))}
+                          <span className="ml-1.5 text-xs font-bold text-slate-700">{r.rating}.0</span>
                         </div>
                       </td>
-                      <td className="px-8 py-6 text-sm text-slate-500 max-w-xs truncate">{r.comment}</td>
-                      <td className="px-8 py-6 text-xs text-slate-400">{new Date(r.created_at).toLocaleDateString()}</td>
+                      <td className="px-8 py-6 text-sm text-slate-700 max-w-md whitespace-pre-wrap leading-relaxed">
+                        {r.comment || <span className="text-slate-400 italic">(Rating only)</span>}
+                      </td>
+                      <td className="px-8 py-6 text-xs text-slate-400 whitespace-nowrap">{new Date(r.created_at).toLocaleDateString()}</td>
                     </tr>
                   ))
                 )}

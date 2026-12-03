@@ -29,22 +29,36 @@ export default function Feedback() {
 
   // Loaded Data
   const [feedbacks, setFeedbacks] = useState<any[]>([]);
+  const [mentorReviewsList, setMentorReviewsList] = useState<any[]>([]);
   const [testimonials, setTestimonials] = useState<any[]>([]);
   const [mentorsList, setMentorsList] = useState<any[]>([]);
   const [fetching, setFetching] = useState(true);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       setFetching(true);
       try {
-        // 1. Fetch Platform Feedback
+        // 1. Fetch Platform Feedback (merge Supabase + local fallback)
         const { data: fbData } = await supabase
           .from('feedback')
           .select('*')
           .order('created_at', { ascending: false })
           .limit(50);
 
-        if (fbData) setFeedbacks(fbData);
+        let localFbs: any[] = [];
+        try {
+          const raw = localStorage.getItem('yara_platform_feedback');
+          if (raw) localFbs = JSON.parse(raw);
+        } catch {}
+
+        const dbFbList = fbData || [];
+        const dbFbIds = new Set(dbFbList.map((f: any) => String(f.id)));
+        const mergedFbs = [
+          ...dbFbList,
+          ...localFbs.filter((lf: any) => !dbFbIds.has(String(lf.id)))
+        ].sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+        setFeedbacks(mergedFbs);
 
         // 2. Fetch Approved Testimonials
         const { data: testData } = await supabase
@@ -65,12 +79,43 @@ export default function Feedback() {
           .from('profiles')
           .select('id, display_name, role, chapter_position, avatar_url')
           .or('role.eq.mentor,role.eq.teacher,role.eq.admin')
-          .limit(30);
+          .limit(50);
 
+        const mentorMap: Record<string, string> = {};
         if (mentorData && mentorData.length > 0) {
           setMentorsList(mentorData);
-          setSelectedMentorId(mentorData[0].id);
+          setSelectedMentorId(prev => prev || mentorData[0].id);
+          mentorData.forEach((m: any) => {
+            if (m.id) mentorMap[m.id] = m.display_name || 'YARA Mentor';
+          });
         }
+
+        // 4. Fetch Mentor Reviews (merge Supabase + local fallback)
+        const { data: revData } = await supabase
+          .from('mentor_reviews')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        let localRevs: any[] = [];
+        try {
+          const raw = localStorage.getItem('yara_local_mentor_reviews');
+          if (raw) localRevs = JSON.parse(raw);
+        } catch {}
+
+        const dbRevs = revData || [];
+        const dbRevIds = new Set(dbRevs.map((r: any) => String(r.id)));
+        const mergedRevs = [
+          ...dbRevs,
+          ...localRevs.filter((lr: any) => !dbRevIds.has(String(lr.id)))
+        ].map((r: any) => ({
+          ...r,
+          mentor_name: r.mentor_name || (r.mentor_id ? mentorMap[r.mentor_id] : null) || 'YARA Mentor',
+          learner_name: r.learner_name || r.student_name || 'YARA Learner',
+          comment: r.comment || r.review_text || ''
+        })).sort((a: any, b: any) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+        setMentorReviewsList(mergedRevs);
       } catch (err) {
         console.error('Error fetching feedback/testimonials:', err);
       } finally {
@@ -91,10 +136,19 @@ export default function Feedback() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'feedback' }, () => {
           fetchData();
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mentor_reviews' }, () => {
+          fetchData();
+        })
         .subscribe();
     } catch {}
 
+    const handleSync = () => fetchData();
+    window.addEventListener('yara_feedback_submitted', handleSync);
+    window.addEventListener('yara_mentor_review_updated', handleSync);
+
     return () => {
+      window.removeEventListener('yara_feedback_submitted', handleSync);
+      window.removeEventListener('yara_mentor_review_updated', handleSync);
       if (channel) {
         try { supabase.removeChannel(channel); } catch {}
       }
@@ -104,90 +158,209 @@ export default function Feedback() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim()) return;
+    setSubmitError(null);
 
     const authorName = user 
       ? (profile?.display_name || user.email?.split('@')[0] || 'YARA Member') 
       : (guestName.trim() || 'Community Innovator');
+
+    const authorEmail = user?.email || guestContact.trim() || '';
     
     const authorRole = user
       ? ((profile as any)?.chapter_position || (profile?.role === 'teacher' ? 'STEM Educator' : profile?.role === 'mentor' ? 'YARA Mentor' : 'Robotics Innovator'))
       : (guestRole || 'Community Guest');
 
+    const cleanText = !user && guestContact.trim()
+      ? `[Contact: ${guestContact.trim()}] ${content.trim()}`
+      : content.trim();
+
     setLoading(true);
     try {
       if (activeType === 'feedback') {
-        // Insert Platform Feedback
-        const feedbackPayload: any = {
+        const localId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `fb-${Date.now()}`;
+        const nowIso = new Date().toISOString();
+        const fullPayload: any = {
           user_id: user?.id || null,
           user_name: authorName,
-          content: !user && guestContact.trim() ? `[Contact: ${guestContact.trim()}] ${content.trim()}` : content.trim(),
-          rating
+          user_email: authorEmail || null,
+          category: category || 'General Platform',
+          rating,
+          message: cleanText,
+          content: cleanText
         };
 
-        const { error } = await supabase.from('feedback').insert(feedbackPayload);
+        let { data: insertedRow, error } = await supabase.from('feedback').insert(fullPayload).select().maybeSingle();
         if (error) {
-          console.warn('Feedback insert warning:', error);
+          // Retry with core columns if extended columns (e.g. content) are not present in DB
+          const corePayload: any = {
+            user_id: user?.id || null,
+            user_name: authorName,
+            user_email: authorEmail || null,
+            category: category || 'General Platform',
+            rating,
+            message: cleanText
+          };
+          const retryRes = await supabase.from('feedback').insert(corePayload).select().maybeSingle();
+          insertedRow = retryRes.data;
+          error = retryRes.error;
         }
 
-        setFeedbacks(prev => [{
-          id: Date.now(),
+        const recordForState = insertedRow || {
+          id: localId,
+          user_id: user?.id || null,
           user_name: authorName,
-          content: content.trim(),
+          user_email: authorEmail,
+          category: category || 'General Platform',
           rating,
-          created_at: new Date().toISOString()
-        }, ...prev]);
+          message: cleanText,
+          content: cleanText,
+          created_at: nowIso
+        };
+
+        // Always persist local backup if DB insert had a warning/RLS error, or keep synced
+        if (error) {
+          console.warn('Feedback Supabase insert fallback:', error);
+          try {
+            const stored = JSON.parse(localStorage.getItem('yara_platform_feedback') || '[]');
+            localStorage.setItem('yara_platform_feedback', JSON.stringify([recordForState, ...stored]));
+          } catch {}
+        }
+
+        setFeedbacks(prev => [recordForState, ...prev]);
+        window.dispatchEvent(new Event('yara_feedback_submitted'));
 
       } else if (activeType === 'mentor_review') {
-        // Mentor Review
         const targetMentor = mentorsList.find(m => m.id === selectedMentorId);
         const mentorName = targetMentor ? targetMentor.display_name : (mentorCustomName.trim() || 'Assigned Mentor');
+        const nowIso = new Date().toISOString();
+        const localRevId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `mrev-${Date.now()}`;
 
-        // Insert into mentor_reviews if possible
-        try {
-          await supabase.from('mentor_reviews').insert({
+        const fullReviewPayload: any = {
+          mentor_id: selectedMentorId || null,
+          student_id: user?.id || null,
+          mentor_name: mentorName,
+          learner_id: user?.id || null,
+          learner_name: authorName,
+          rating,
+          comment: content.trim(),
+          review_text: content.trim(),
+          category: category || 'General Mentorship',
+          is_approved: true
+        };
+
+        let { data: insertedRev, error: revErr } = await supabase
+          .from('mentor_reviews')
+          .insert(fullReviewPayload)
+          .select()
+          .maybeSingle();
+
+        if (revErr) {
+          // Retry with core columns if extended columns are not yet migrated
+          const coreRevPayload: any = {
             mentor_id: selectedMentorId || null,
-            mentor_name: mentorName,
-            learner_id: user?.id || null,
-            learner_name: authorName,
+            student_id: user?.id || null,
             rating,
-            review_text: content.trim(),
-            category,
-            is_approved: true,
-            created_at: new Date().toISOString()
-          });
-        } catch (mErr) {
-          console.warn('mentor_reviews table fallback:', mErr);
+            comment: content.trim()
+          };
+          const retryRev = await supabase
+            .from('mentor_reviews')
+            .insert(coreRevPayload)
+            .select()
+            .maybeSingle();
+          insertedRev = retryRev.data;
+          revErr = retryRev.error;
         }
 
-        // Also log into feedback table so admins & faculty can see it immediately
-        await supabase.from('feedback').insert({
+        const reviewRecord = {
+          ...(insertedRev || {}),
+          id: insertedRev?.id || localRevId,
+          mentor_id: selectedMentorId || null,
+          student_id: user?.id || null,
+          mentor_name: mentorName,
+          learner_name: authorName,
+          student_name: authorName,
+          rating,
+          comment: content.trim(),
+          review_text: content.trim(),
+          category: category || 'General Mentorship',
+          created_at: insertedRev?.created_at || nowIso
+        };
+
+        if (revErr) {
+          console.warn('mentor_reviews Supabase fallback:', revErr);
+          try {
+            const existing = JSON.parse(localStorage.getItem('yara_local_mentor_reviews') || '[]');
+            localStorage.setItem('yara_local_mentor_reviews', JSON.stringify([reviewRecord, ...existing]));
+          } catch {}
+        }
+
+        // Recompute target mentor's average rating in profiles table
+        if (selectedMentorId) {
+          try {
+            const { data: mReviews } = await supabase
+              .from('mentor_reviews')
+              .select('rating')
+              .eq('mentor_id', selectedMentorId);
+            if (mReviews && mReviews.length > 0) {
+              const avg = Number((mReviews.reduce((sum: number, r: any) => sum + Number(r.rating || 5), 0) / mReviews.length).toFixed(1));
+              await supabase
+                .from('profiles')
+                .update({ rating: avg, updated_at: nowIso })
+                .eq('id', selectedMentorId);
+            }
+          } catch {}
+        }
+
+        // Also log into feedback table with BOTH message and content so admins see it immediately
+        const fbMessage = `[Mentor Review: ${mentorName}] ${content.trim()}`;
+        const { error: fbErr } = await supabase.from('feedback').insert({
           user_id: user?.id || null,
           user_name: authorName,
-          content: `[Mentor Review: ${mentorName}] ${content.trim()}`,
-          rating
-        });
-
-        setFeedbacks(prev => [{
-          id: Date.now(),
-          user_name: authorName,
-          content: `[Mentor Review: ${mentorName}] ${content.trim()}`,
+          user_email: authorEmail || null,
+          category: 'Mentor Review',
           rating,
-          created_at: new Date().toISOString()
+          message: fbMessage,
+          content: fbMessage
+        });
+        if (fbErr) {
+          await supabase.from('feedback').insert({
+            user_id: user?.id || null,
+            user_name: authorName,
+            user_email: authorEmail || null,
+            category: 'Mentor Review',
+            rating,
+            message: fbMessage
+          });
+        }
+
+        setMentorReviewsList(prev => [reviewRecord, ...prev]);
+        setFeedbacks(prev => [{
+          id: `fb-${Date.now()}`,
+          user_name: authorName,
+          category: 'Mentor Review',
+          message: fbMessage,
+          content: fbMessage,
+          rating,
+          created_at: nowIso
         }, ...prev]);
 
+        window.dispatchEvent(new Event('yara_mentor_review_updated'));
+        window.dispatchEvent(new Event('yara_feedback_submitted'));
+
       } else {
-        // Testimonial
-        const { error } = await supabase.from('testimonials').insert({
-          user_id: user?.id || null,
+        // Testimonial (omit user_id if column does not exist on testimonials table)
+        const testPayload: any = {
           author_name: authorName,
           author_role: authorRole,
-          category,
+          category: category || 'general',
           content: content.trim(),
           rating,
-          is_approved: false, // Requires admin approval to show publicly on the home showcase
+          is_approved: false,
           is_featured: false
-        });
+        };
+        const { error } = await supabase.from('testimonials').insert(testPayload);
         if (error) throw error;
+        window.dispatchEvent(new Event('yara_feedback_submitted'));
       }
 
       setSubmitted(true);
@@ -195,8 +368,9 @@ export default function Feedback() {
       setGuestContact('');
       setMentorCustomName('');
       setRating(5);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error submitting form:', error);
+      setSubmitError(error?.message || 'Unable to submit right now. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -476,6 +650,12 @@ export default function Feedback() {
                     />
                   </div>
 
+                  {submitError && (
+                    <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-medium">
+                      {submitError}
+                    </div>
+                  )}
+
                   <button
                     type="submit"
                     disabled={loading || !content.trim() || (!user && !guestName.trim())}
@@ -561,17 +741,70 @@ export default function Feedback() {
                 </div>
               )}
             </div>
+          ) : activeType === 'mentor_review' ? (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-bold text-white">Real-Time Mentor Reviews</h3>
+                  <p className="text-xs text-slate-400">
+                    Live learner reviews synchronized with mentor cards, Mentor Dashboard, and Admin Console.
+                  </p>
+                </div>
+                <span className="text-xs bg-emerald-500/20 text-emerald-300 font-bold px-3 py-1 rounded-full border border-emerald-500/30">
+                  {mentorReviewsList.length} Reviews
+                </span>
+              </div>
+
+              {fetching ? (
+                <div className="p-12 text-center text-slate-400 bg-slate-900 rounded-3xl border border-slate-800 flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                  <span>Loading mentor reviews...</span>
+                </div>
+              ) : mentorReviewsList.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 bg-slate-900 rounded-3xl border border-slate-800">
+                  No mentor reviews submitted yet. Be the first to review a YARA mentor!
+                </div>
+              ) : (
+                mentorReviewsList.map((rev) => (
+                  <div key={rev.id} className="bg-slate-900 p-5 rounded-3xl border border-slate-800 shadow-sm space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 font-bold text-xs flex items-center justify-center border border-emerald-500/30">
+                          {(rev.learner_name || 'L')[0]}
+                        </div>
+                        <div>
+                          <span className="font-bold text-white text-xs block">
+                            {rev.learner_name || 'Verified Learner'}{' '}
+                            <span className="text-emerald-400 font-semibold">→ {rev.mentor_name || 'YARA Mentor'}</span>
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {rev.created_at ? new Date(rev.created_at).toLocaleDateString() : 'Recent'}
+                            {rev.category ? ` • ${rev.category}` : ''}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center text-amber-400">
+                        {Array.from({ length: Number(rev.rating) || 5 }).map((_, i) => (
+                          <Star key={i} className="w-3 h-3 fill-current" />
+                        ))}
+                      </div>
+                    </div>
+                    {(rev.comment || rev.review_text) && (
+                      <p className="text-slate-300 text-xs leading-relaxed font-normal bg-slate-950 p-3 rounded-xl border border-slate-800/80">
+                        {rev.comment || rev.review_text}
+                      </p>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-xl font-bold text-white">
-                    {activeType === 'mentor_review' ? 'Real-Time Mentor Reviews' : 'Recent Platform Feedback'}
-                  </h3>
+                  <h3 className="text-xl font-bold text-white">Recent Platform Feedback</h3>
                   <p className="text-xs text-slate-400">
-                    {activeType === 'mentor_review' 
-                      ? 'Live learner reviews synchronized with mentors and admin portals.'
-                      : 'Community feedback helping improve YARA daily.'}
+                    Community feedback synchronized directly with the Admin Console.
                   </p>
                 </div>
                 <span className="text-xs bg-blue-500/20 text-blue-300 font-bold px-3 py-1 rounded-full border border-blue-500/30">
@@ -600,17 +833,18 @@ export default function Feedback() {
                           <span className="font-bold text-white text-xs block">{fb.user_name || 'Innovator'}</span>
                           <span className="text-[10px] text-slate-400">
                             {fb.created_at ? new Date(fb.created_at).toLocaleDateString() : 'Recent'}
+                            {fb.category ? ` • ${fb.category}` : ''}
                           </span>
                         </div>
                       </div>
                       <div className="flex items-center text-amber-400">
-                        {Array.from({ length: fb.rating || 5 }).map((_, i) => (
+                        {Array.from({ length: Number(fb.rating) || 5 }).map((_, i) => (
                           <Star key={i} className="w-3 h-3 fill-current" />
                         ))}
                       </div>
                     </div>
                     <p className="text-slate-300 text-xs leading-relaxed font-normal bg-slate-950 p-3 rounded-xl border border-slate-800/80">
-                      {fb.content}
+                      {fb.message || fb.content}
                     </p>
                   </div>
                 ))

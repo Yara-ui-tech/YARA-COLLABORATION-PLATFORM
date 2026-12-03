@@ -5736,3 +5736,104 @@ CREATE POLICY "Admins read verification_history"
       WHERE p.id = auth.uid() AND p.role = 'admin'
     )
   );
+
+
+-- ==============================================================================
+-- 2026-12-03: PLATFORM FEEDBACK, MENTOR REVIEWS & MENTORED COUNT ALIGNMENT
+-- ==============================================================================
+
+-- 1. Align public.feedback columns & backfill message/content
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS message TEXT;
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS content TEXT;
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS user_name TEXT;
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS user_email TEXT;
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'general';
+ALTER TABLE public.feedback ADD COLUMN IF NOT EXISTS rating INTEGER DEFAULT 5;
+ALTER TABLE public.feedback ALTER COLUMN message DROP NOT NULL;
+
+UPDATE public.feedback
+SET message = COALESCE(message, content),
+    content = COALESCE(content, message)
+WHERE message IS NULL OR content IS NULL;
+
+ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public view feedback" ON public.feedback;
+CREATE POLICY "Public view feedback"
+  ON public.feedback FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Anyone submit feedback" ON public.feedback;
+CREATE POLICY "Anyone submit feedback"
+  ON public.feedback FOR INSERT
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Admins manage feedback" ON public.feedback;
+CREATE POLICY "Admins manage feedback"
+  ON public.feedback FOR ALL
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid() AND p.role = 'admin'
+    )
+    OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+  );
+
+-- 2. Align public.mentor_reviews columns & backfill comment/review_text
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS mentor_name TEXT;
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS learner_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS learner_name TEXT;
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS student_name TEXT;
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS comment TEXT;
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS review_text TEXT;
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'General Mentorship';
+ALTER TABLE public.mentor_reviews ADD COLUMN IF NOT EXISTS is_approved BOOLEAN DEFAULT TRUE;
+ALTER TABLE public.mentor_reviews ALTER COLUMN student_id DROP NOT NULL;
+ALTER TABLE public.mentor_reviews ALTER COLUMN mentor_id DROP NOT NULL;
+
+UPDATE public.mentor_reviews
+SET comment = COALESCE(comment, review_text),
+    review_text = COALESCE(review_text, comment),
+    learner_name = COALESCE(learner_name, student_name)
+WHERE comment IS NULL OR review_text IS NULL OR learner_name IS NULL;
+
+ALTER TABLE public.mentor_reviews ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public view approved mentor reviews" ON public.mentor_reviews;
+CREATE POLICY "Public view approved mentor reviews"
+  ON public.mentor_reviews FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Anyone submit mentor review" ON public.mentor_reviews;
+CREATE POLICY "Anyone submit mentor review"
+  ON public.mentor_reviews FOR INSERT
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Admins manage mentor reviews" ON public.mentor_reviews;
+CREATE POLICY "Admins manage mentor reviews"
+  ON public.mentor_reviews FOR ALL
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid() AND p.role = 'admin'
+    )
+    OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+  );
+
+-- 3. Align public.testimonials optional user_id column
+ALTER TABLE public.testimonials ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+-- 4. Allow public/authenticated read of mentor_session_logs counts & enable Realtime
+DROP POLICY IF EXISTS "Public view mentor session logs" ON public.mentor_session_logs;
+CREATE POLICY "Public view mentor session logs"
+  ON public.mentor_session_logs FOR SELECT
+  USING (true);
+
+DO $$
+BEGIN
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.feedback; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mentor_reviews; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.testimonials; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mentor_session_logs; EXCEPTION WHEN OTHERS THEN NULL; END;
+  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.mentorship_requests; EXCEPTION WHEN OTHERS THEN NULL; END;
+END $$;
