@@ -13,7 +13,7 @@ CORE FACTS ABOUT YARA (ALWAYS ACCURATE):
 - Full Name: Young Africans Robotics Association (YARA).
 - Corporate Theme / Motto: Innovate. Educate. Empower.
 - Official Website: www.yaria.tech (https://www.yaria.tech).
-- Official Headquarters: Chinhoyi University of Technology (CUT), Mashonaland West, Zimbabwe.
+- Official Headquarters: Headquartered at Chinhoyi University of Technology (CUT), Mashonaland West, Zimbabwe (note: YARA is an independent youth-led association hosted/headquartered at CUT, not owned by CUT).
 - Founder & Lead Instructor: Mr. S.O. Manongwa (Simbarashe Obvious Manongwa).
 - Contact: inforyaraorg@gmail.com | +263 78 895 3986.
 - Expansion: Headquartered at CUT and actively expanding across all 10 provinces of Zimbabwe and into SADC and continental Africa.
@@ -21,7 +21,7 @@ CORE FACTS ABOUT YARA (ALWAYS ACCURATE):
 HOW THE YARA SYSTEM WORKS:
 - Online Tech & Engineering Short Courses: Students, university learners, and educators anywhere can register online at www.yaria.tech, take self-paced short courses in Robotics, Embedded Systems, Arduino & ESP32, Python & C++, IoT, and AI for Educators, pass practical quizzes, and earn official QR-verified digital certificates.
 - QR Certificate Verification: Every YARA certificate has a unique credential ID and scannable QR code verified live against our database at www.yaria.tech/verify.
-- YARA Chapters (Schools & Universities): Having a YARA chapter gives an institution access to robotics starter kits, sensors and ESP32 boards, 1-on-1 mentorship from CUT engineering mentors, direct qualification for National Robotics Championships, online certified short courses for members, and 50/50 gender equity plus rural scholarship support.
+- YARA Chapters (Schools & Universities): Having a YARA chapter gives an institution access to robotics starter kits, sensors and ESP32 boards, 1-on-1 mentorship from YARA engineering mentors across chapters in Zimbabwe and beyond plus accredited STEM trainers, direct qualification for National Robotics Championships, online certified short courses for members, and 50/50 gender equity plus rural scholarship support.
 - Mentorship & Educator Accreditation: Live mentorship sessions, AI for Educators Masterclass & Pedagogy Accreditation, and classroom STEM resources.
 - YARA Kids STEM: Early STEM and robotics foundations for young learners aged 3 to 8.
 - Impact & Numbers: Over 1,200 learners and educators reached, 14+ active provincial hubs, strict 50/50 gender parity across girl and boy engineering teams (2 girls and 2 boys per competition team), and real outreach photos visible in our Impact Gallery at www.yaria.tech/impact-gallery.
@@ -67,7 +67,7 @@ const LOCAL_KNOWLEDGE_RULES: LocalRule[] = [
     keywords: ['chapter', 'chapters', 'club', 'clubs', 'school', 'advantage', 'advantages', 'benefit', 'benefits', 'start a chapter', 'open a chapter'],
     slide: 1,
     answer:
-      'Starting a YARA Chapter at your school or university gives students access to robotics starter kits, ESP32 boards, and sensors, plus one-on-one mentorship from CUT engineering mentors. Chapter members qualify directly for National Robotics Championships, earn globally verifiable online engineering certificates, and benefit from our fifty-fifty gender equity and rural scholarship programs.'
+      'Starting a YARA Chapter at your school or university gives students access to robotics starter kits, ESP32 boards, and sensors, plus one-on-one mentorship from YARA engineering mentors from different chapters across Zimbabwe and beyond alongside accredited STEM trainers. Chapter members qualify directly for National Robotics Championships, earn globally verifiable online engineering certificates, and benefit from our fifty-fifty gender equity and rural scholarship programs.'
   },
   {
     keywords: ['certificate', 'certificates', 'course', 'courses', 'online', 'short course', 'learn', 'learning', 'lms', 'verify', 'qr', 'accreditation', 'how does it work', 'how it works', 'system'],
@@ -97,7 +97,7 @@ const LOCAL_KNOWLEDGE_RULES: LocalRule[] = [
     keywords: ['founder', 'who founded', 'who created', 'leader', 'leadership', 'manongwa', 'team', 'ceo', 'who is behind'],
     slide: 0,
     answer:
-      'The Young Africans Robotics Association was founded by Mr. Simbarashe Obvious Manongwa, our Founder and Lead Instructor, working alongside dedicated Chinhoyi University of Technology engineering mentors, STEM educators, and student chapter leaders across Zimbabwe.'
+      'The Young Africans Robotics Association is an independent youth-led organization founded by Mr. Simbarashe Obvious Manongwa, our Founder and Lead Instructor, working alongside dedicated YARA engineering mentors, STEM educators, and student chapter leaders from different chapters across Zimbabwe and beyond.'
   },
   {
     keywords: ['competition', 'competitions', 'hackathon', 'championship', 'arena', 'robot', 'robotics'],

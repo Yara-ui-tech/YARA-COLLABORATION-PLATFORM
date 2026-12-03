@@ -362,7 +362,7 @@ export default function ExpoShowcase() {
                       <ul className="space-y-2 text-xs text-slate-200">
                         {[
                           'Access to robotics starter kits, sensors, ESP32 boards & practical lab guidance',
-                          '1-on-1 mentorship from CUT engineering mentors and accredited STEM trainers',
+                          '1-on-1 mentorship from YARA engineering mentors across chapters in Zimbabwe & beyond, plus accredited STEM trainers',
                           'Direct qualification into National Robotics Championships & innovation expos',
                           'Members earn globally verifiable online tech & engineering certificates',
                           '50/50 gender equity support & rural underserved scholarship access'
