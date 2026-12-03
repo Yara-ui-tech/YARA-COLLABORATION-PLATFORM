@@ -38,11 +38,16 @@ import { createDefaultYaraDesign } from '../services/yaraCertificateStudioServic
 import { YARA_OFFICIAL_DOMAIN } from '../types/certificateDesigner';
 
 export default function Home() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const [recentPosts, setRecentPosts] = useState<OrganizationPost[]>([]);
   const [moduleCount, setModuleCount] = useState<number>(0);
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
   const showEconetExpo = isEconetExpoActive();
+  const userEmail = (user?.email || profile?.email || '').toLowerCase().trim();
+  const isAdmin =
+    profile?.role === 'admin' ||
+    userEmail === 'manongwasimbarashe394@gmail.com' ||
+    userEmail === 'goyaracorp@gmail.com';
 
   const showcaseCertificate = useMemo(
     () =>
@@ -170,13 +175,15 @@ export default function Home() {
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
 
-            <Link
-              to="/expo"
-              className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Presentation className="w-4 h-4" />
-              <span>Launch Expo Deck</span>
-            </Link>
+            {isAdmin && (
+              <Link
+                to="/expo"
+                className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Presentation className="w-4 h-4" />
+                <span>Launch Expo Deck</span>
+              </Link>
+            )}
 
             <Link
               to="/verify"
@@ -417,17 +424,19 @@ export default function Home() {
               Scaling Robotics &amp; AI Education Across Zimbabwe
             </h2>
             <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
-              Explore our live exhibition deck or connect with our executive team to sponsor school robotics kits, provincial hubs, or zero-rated rural STEM learning across Zimbabwe.
+              Connect with our executive team to sponsor school robotics kits, provincial hubs, or zero-rated rural STEM learning across Zimbabwe.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              to="/expo"
-              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
-            >
-              <Presentation className="w-4 h-4" />
-              <span>View Expo Deck</span>
-            </Link>
+            {isAdmin && (
+              <Link
+                to="/expo"
+                className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
+              >
+                <Presentation className="w-4 h-4" />
+                <span>Launch Expo Deck</span>
+              </Link>
+            )}
             <Link
               to="/partners"
               className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs uppercase tracking-wider flex items-center gap-2"

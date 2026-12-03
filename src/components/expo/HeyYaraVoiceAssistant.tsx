@@ -198,7 +198,16 @@ export const HeyYaraVoiceAssistant: React.FC<Props> = ({
       utterance.pitch = 1.02;
       utterance.volume = 1.0;
 
+      let finished = false;
+      let watchdogId: number | null = null;
+
       const finishSpeech = () => {
+        if (finished) return;
+        finished = true;
+        if (watchdogId !== null) {
+          window.clearTimeout(watchdogId);
+          watchdogId = null;
+        }
         if (unmountedRef.current) return;
         isSpeakingRef.current = false;
         if (onComplete) {
@@ -215,6 +224,15 @@ export const HeyYaraVoiceAssistant: React.FC<Props> = ({
 
       utterance.onend = finishSpeech;
       utterance.onerror = finishSpeech;
+
+      // Safety watchdog: Chrome SpeechSynthesis occasionally skips onend on long replies
+      const estimatedMs = Math.max(5000, text.length * 85 + 2500);
+      watchdogId = window.setTimeout(() => {
+        try {
+          window.speechSynthesis.cancel();
+        } catch {}
+        finishSpeech();
+      }, estimatedMs);
 
       try {
         window.speechSynthesis.speak(utterance);

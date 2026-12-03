@@ -2,8 +2,15 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, MapPin } from 'lucide-react';
 import { ASSETS } from '../../constants/assets';
+import { useAuth } from '../AuthContext';
 
 export default function PublicFooter() {
+  const { user, profile } = useAuth();
+  const userEmail = (user?.email || profile?.email || '').toLowerCase().trim();
+  const isAdmin =
+    profile?.role === 'admin' ||
+    userEmail === 'manongwasimbarashe394@gmail.com' ||
+    userEmail === 'goyaracorp@gmail.com';
   return (
     <footer className="bg-slate-950 text-slate-300 border-t border-slate-800/80 pt-14 pb-10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -86,10 +93,14 @@ export default function PublicFooter() {
             <a href="https://www.yaria.tech" className="text-[#F5D77B] hover:underline font-bold">
               www.yaria.tech
             </a>
-            <span>•</span>
-            <Link to="/expo" className="text-cyan-300 hover:underline font-semibold">
-              Expo Showcase
-            </Link>
+            {isAdmin && (
+              <>
+                <span>•</span>
+                <Link to="/expo" className="text-cyan-300 hover:underline font-semibold">
+                  Launch Expo Deck
+                </Link>
+              </>
+            )}
             <span>•</span>
             <span className="text-slate-400 font-medium">Innovate. Educate. Empower.</span>
           </div>

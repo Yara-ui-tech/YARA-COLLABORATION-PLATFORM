@@ -1379,6 +1379,14 @@ export default function Admin() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/expo"
+            className="flex items-center space-x-2 bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition cursor-pointer shadow-sm"
+            title="Launch live exhibition presentation deck with Hey YARA voice assistant"
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Launch Expo Deck</span>
+          </a>
           <button
             onClick={deletePastData}
             disabled={loading}
