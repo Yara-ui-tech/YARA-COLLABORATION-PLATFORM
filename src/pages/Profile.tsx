@@ -9,6 +9,7 @@ import { AFRICAN_COUNTRIES, ZIMBABWE_PROVINCES, ZIMBABWE_PROVINCES_LIST, POPULAR
 import { StipendSlip } from '../types/stipends';
 import { stipendService } from '../services/stipendService';
 import { downloadStipendSlipPdf, printStipendSlip } from '../utils/stipendSlipPrinter';
+import { YaraMemberIdCard } from '../components/membership/YaraMemberIdCard';
 
 export default function Profile() {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -273,6 +274,9 @@ Possible causes:
           </button>
         </div>
       </header>
+
+      {/* Official 2-Year YARA Digital Membership ID Card Studio (Passport Photo + $5 Physical Card Info) */}
+      <YaraMemberIdCard />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Profile Card */}

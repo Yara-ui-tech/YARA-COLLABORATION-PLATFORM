@@ -14,10 +14,20 @@ export const ECONET_EXPO_REGISTER_DISPLAY = 'econetenovateexpo.co.zw';
 // Expires at end of day on 9 December 2026 (Harare Time, CAT / UTC+2)
 export const ECONET_EXPO_EXPIRY_ISO = '2026-12-09T23:59:59+02:00';
 export const ECONET_EXPO_START_ISO = '2026-12-08T08:00:00+02:00';
+export const ECONET_CERT_UNLOCK_ISO = '2026-12-08T00:00:00+02:00';
 
 export function isEconetExpoActive(now: Date = new Date()): boolean {
   const expiryMs = new Date(ECONET_EXPO_EXPIRY_ISO).getTime();
   return now.getTime() <= expiryMs;
+}
+
+/**
+ * Certificate of Representation unlocks starting 8 December 2026 (Harare Time).
+ * Before 8 December, registered YARA members receive the "I am attending on behalf of YARA" Tag.
+ */
+export function isEconetCertificateAvailable(now: Date = new Date()): boolean {
+  const unlockMs = new Date(ECONET_CERT_UNLOCK_ISO).getTime();
+  return now.getTime() >= unlockMs && isEconetExpoActive(now);
 }
 
 export function getEconetExpoCountdown(now: Date = new Date()): {

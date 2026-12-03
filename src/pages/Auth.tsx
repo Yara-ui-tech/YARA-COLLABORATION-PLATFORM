@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
 import { supabase, clearStaleSupabaseAuth, safeSignOut } from '../lib/supabase';
 import { useAuth } from '../components/AuthContext';
 import { LogIn, UserPlus, Github, Mail, Lock, User, ArrowRight, Loader2, Lightbulb, Users, DollarSign, School, GraduationCap, Award, Globe, Building2, MapPin, HeartHandshake, CheckCircle2, ShieldCheck } from 'lucide-react';
@@ -19,7 +19,10 @@ import { sendWelcomeEmail } from '../services/emailService';
 import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 
 export default function Auth() {
-  const [isLogin, setIsLogin] = useState(true);
+  const [searchParams] = useSearchParams();
+  const rawRedirect = searchParams.get('redirect') || '';
+  const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '';
+  const [isLogin, setIsLogin] = useState(() => searchParams.get('mode') !== 'register');
   const [selectedPortal, setSelectedPortal] = useState<'member' | 'admin' | 'mentor'>('member');
   const [loginMethod, setLoginMethod] = useState<'memberId' | 'email'>('memberId');
   const [memberId, setMemberId] = useState('');
@@ -105,6 +108,9 @@ export default function Auth() {
   }, [email, schoolInstitution, locationRegion, isLogin]);
 
   if (isAuthReady && user && !showSuccessModal) {
+    if (safeRedirect) {
+      return <Navigate to={safeRedirect} replace />;
+    }
     const userRole = profile?.role || user.user_metadata?.role;
     const userEmail = (user.email || '').toLowerCase().trim();
     const isAdmin = userRole === 'admin' ||
@@ -224,6 +230,10 @@ export default function Auth() {
           }
 
           // General Member Portal
+          if (safeRedirect) {
+            navigate(safeRedirect);
+            return;
+          }
           if (isAdmin) {
             navigate('/admin');
             return;
@@ -1183,7 +1193,9 @@ export default function Auth() {
                 <button
                   onClick={() => {
                     setShowSuccessModal(false);
-                    if (role === 'teacher') {
+                    if (safeRedirect) {
+                      navigate(safeRedirect);
+                    } else if (role === 'teacher') {
                       navigate('/educator-portal');
                     } else if (role === 'admin') {
                       navigate('/admin');

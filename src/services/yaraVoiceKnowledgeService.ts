@@ -25,6 +25,7 @@ HOW THE YARA SYSTEM WORKS:
 - YARA Chapters (Schools & Universities): Having a YARA chapter gives an institution access to robotics starter kits, sensors and ESP32 boards, 1-on-1 mentorship from YARA engineering mentors across chapters in Zimbabwe and beyond plus accredited STEM trainers, direct qualification for National Robotics Championships, online certified short courses for members, and 50/50 gender equity plus rural scholarship support.
 - Mentorship & Educator Accreditation: Live mentorship sessions, AI for Educators Masterclass & Pedagogy Accreditation, and classroom STEM resources.
 - YARA Kids STEM: Early STEM and robotics foundations for young learners aged 3 to 8.
+- Membership ID Cards: Every registered full YARA member receives an official 2-year Digital Membership ID Card by uploading a clear, professional, passport-sized photo in their profile. Members who want a printed physical Membership ID Card can visit the YARA Office and pay 5 US dollars; the physical ID card is valid for 2 years.
 - Impact & Numbers: Over 1,200 learners and educators reached, 14+ active provincial hubs, strict 50/50 gender parity across girl and boy engineering teams (2 girls and 2 boys per competition team), and real outreach photos visible in our Impact Gallery at www.yaria.tech/impact-gallery.
 
 FUTURE GOALS & 3-PHASE VISION OF YARA:
@@ -360,6 +361,20 @@ const INTENT_RULES: IntentRule[] = [
       'Through our YARA Kids STEM program, we introduce young children aged three to eight to playful robotics, logic, and creative engineering foundations—building an innovation pipeline from early childhood all the way to university research.'
   },
   {
+    id: 'membership_id_card',
+    slide: 4,
+    strongPatterns: [
+      /\bid\s+card\b/i,
+      /\bmembership\s+card\b/i,
+      /\bmember\s+card\b/i,
+      /\bphysical\s+(?:id|card)\b/i,
+      /\bdigital\s+(?:id|card)\b/i,
+      /\bpassport\s+photo\b/i
+    ],
+    answer:
+      'Every registered full YARA member automatically gets a two-year Digital Membership ID Card in their profile once they upload a clear, professional, passport-sized photo. To collect a printed physical YARA Membership ID Card, simply visit the YARA office and pay five US dollars—it is valid for two full years.'
+  },
+  {
     id: 'econet_expo',
     slide: 0,
     strongPatterns: [
@@ -372,7 +387,7 @@ const INTENT_RULES: IntentRule[] = [
       /\byara\s+tag\b/i
     ],
     answer:
-      'YARA is proudly showcasing African youth robotics and AI education at the Econet E-Novate Expo 2026. Attendees representing YARA can claim their official YARA Certificate of Representation with a verifiable QR code at yaria dot tech slash econet dash expo.'
+      'YARA is proudly showcasing African youth robotics and AI education at the Econet E-Novate Expo 2026. Visitors who register through our YARA link become full YARA members, receive an I Am Attending on Behalf of YARA tag right away plus their two-year Digital Member ID Card, and unlock their official Certificate of Representation starting on the 8th of December 2026.'
   },
   {
     id: 'contact_website',
