@@ -223,11 +223,11 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
         <circle cx="140" cy="112" r="48" fill="#06143F" stroke="url(#yaraGoldGrad)" strokeWidth="3.5" />
         <image
           href={ASSETS.LOGO}
-          x="94"
-          y="66"
-          width="92"
-          height="92"
-          preserveAspectRatio="xMidYMid meet"
+          x="80"
+          y="52"
+          width="120"
+          height="120"
+          preserveAspectRatio="xMidYMid slice"
           clipPath="url(#yaraBadgeLogoClip)"
         />
       </g>
@@ -410,13 +410,21 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
           fill="#FCFCFD"
         />
 
-        {/* Left Side of Nameplate: Attendee Name + YARA Accreditation */}
+        {/* Left Side of Nameplate: Attendee Name + YARA Accreditation (Auto-sized so long names never overlap QR) */}
         <text
           x="218"
           y="714"
           textAnchor="start"
           fill="#06143F"
-          fontSize={displayName.length > 26 ? '24' : '30'}
+          fontSize={
+            displayName.length > 34
+              ? '19'
+              : displayName.length > 26
+              ? '23'
+              : displayName.length > 20
+              ? '26'
+              : '30'
+          }
           fontWeight="900"
           fontFamily="'Inter', Arial, sans-serif"
         >

@@ -13,6 +13,7 @@ export interface MasterCertificateData {
   organizationName?: string;
   mottoText?: string;
   logoUrl?: string;
+  sealUrl?: string;
 
   // Fully editable titles
   certificateTitle?: string;
@@ -102,6 +103,7 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
     data.organizationName?.trim() || 'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)';
   const mottoText = data.mottoText?.trim() || 'INNOVATE  •  EDUCATE  •  EMPOWER';
   const logoUrl = data.logoUrl || ASSETS.LOGO;
+  const sealUrl = data.sealUrl || ASSETS.OFFICIAL_GOLD_SEAL;
   const certificateTitle = data.certificateTitle?.trim() || 'CERTIFICATE OF COMPLETION';
   const certificateSubtitle =
     data.certificateSubtitle?.trim() || 'ROBOTICS & AI ENGINEERING ACCREDITATION';
@@ -288,11 +290,11 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
         {/* ================= HEADER: LOGO + ORG NAME + MOTTO ================= */}
         <div className="flex items-center justify-center gap-4 sm:gap-5 pt-1">
           {/* Circular Official Logo */}
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#06183d] p-1 border-2 border-[#d4a63a] shadow-lg flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#06143F] border-2 border-[#D9A52B] shadow-lg flex items-center justify-center overflow-hidden shrink-0">
             <img
               src={logoUrl}
               alt="YARA Logo"
-              className="w-full h-full object-contain rounded-full"
+              className="w-full h-full object-cover scale-[1.28] rounded-full"
               referrerPolicy="no-referrer"
             />
           </div>
@@ -384,9 +386,17 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
             <span className="h-[1.5px] w-10 sm:w-20 bg-gradient-to-l from-transparent to-[#d4a63a]" />
           </div>
 
-          {/* Recipient Full Name (Classic Bold Italic Serif) */}
+          {/* Recipient Full Name (Auto-sized so long names NEVER overlap borders, seal, or pills) */}
           <h2
-            className="text-3xl sm:text-5xl md:text-[54px] font-bold italic text-[#071d49] leading-tight px-4 tracking-tight"
+            className={`${
+              recipientName.length > 34
+                ? 'text-xl sm:text-2xl md:text-3xl'
+                : recipientName.length > 24
+                ? 'text-2xl sm:text-3xl md:text-[38px]'
+                : recipientName.length > 18
+                ? 'text-2xl sm:text-4xl md:text-[44px]'
+                : 'text-3xl sm:text-5xl md:text-[52px]'
+            } font-bold italic text-[#06143F] leading-[1.15] px-6 max-w-[88%] mx-auto tracking-tight break-words`}
             style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
           >
             {recipientName}
@@ -394,11 +404,11 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
 
           {/* Institution / Representing Line */}
           {(institutionName || regionText) && (
-            <div className="mt-2 sm:mt-2.5 flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm md:text-[15px] text-[#0c214a]">
+            <div className="mt-2 flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-sm text-[#0c214a] max-w-[78%] mx-auto">
               <Landmark className="w-4 h-4 text-[#0b2d6b] shrink-0" />
-              <p className="leading-snug">
+              <p className="leading-snug truncate">
                 {representingLabel && <span className="font-medium mr-1">{representingLabel}</span>}
-                {institutionName && <strong className="font-extrabold text-[#071d49]">{institutionName}</strong>}
+                {institutionName && <strong className="font-extrabold text-[#06143F]">{institutionName}</strong>}
                 {regionText && <span className="font-normal text-[#1e3561] ml-1">({regionText})</span>}
               </p>
             </div>
@@ -407,18 +417,30 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
           {/* Royal-Blue Gold-Bordered Distinction Pill */}
           {distinctionBadge && (
             <div
-              className="mt-3 sm:mt-4 inline-flex items-center gap-2 sm:gap-2.5 px-6 sm:px-8 py-1.5 sm:py-2 rounded-full text-white text-xs sm:text-sm md:text-[15px] font-bold shadow-md"
+              className="mt-3 inline-flex items-center gap-2 sm:gap-2.5 px-5 sm:px-7 py-1.5 sm:py-2 rounded-full text-white text-[11px] sm:text-xs md:text-sm font-bold shadow-md max-w-[72%]"
               style={{
-                background: 'linear-gradient(180deg, #164b9e 0%, #0a2961 60%, #071e49 100%)',
-                border: '2px solid #d4a63a',
-                boxShadow: '0 4px 14px rgba(7, 29, 73, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25)'
+                background: 'linear-gradient(180deg, #073B91 0%, #06143F 100%)',
+                border: '2px solid #D9A52B',
+                boxShadow: '0 4px 14px rgba(6, 20, 63, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25)'
               }}
             >
-              <Award className="w-4 h-4 sm:w-5 sm:h-5 text-[#f4d474] shrink-0" />
-              <span className="tracking-wide">{distinctionBadge}</span>
+              <Award className="w-4 h-4 sm:w-5 sm:h-5 text-[#F5D77B] shrink-0" />
+              <span className="tracking-wide truncate">{distinctionBadge}</span>
             </div>
           )}
         </div>
+
+        {/* Official Uploaded Gold Embossed Seal (Safe Lower-Right Zone — zero overlap) */}
+        {sealUrl && (
+          <div className="hidden sm:block absolute right-10 md:right-14 bottom-[26%] w-20 h-20 md:w-24 md:h-24 pointer-events-none z-20">
+            <img
+              src={sealUrl}
+              alt="Official YARA Gold Seal"
+              className="w-full h-full object-contain mix-blend-multiply drop-shadow-sm"
+              referrerPolicy="no-referrer"
+            />
+          </div>
+        )}
 
         {/* ================= FOOTER: 3-COLUMN SIGNATURE | CREDENTIAL ID | QR VERIFY ================= */}
         <div className="pt-2 sm:pt-3 pb-1 grid grid-cols-3 items-end gap-2 sm:gap-4">

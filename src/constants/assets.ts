@@ -5,12 +5,12 @@
 
 export const ASSETS = {
   // Brand Assets
-  LOGO: '/assets/yara-circular-logo.png',
-  CIRCULAR_LOGO: '/assets/yara-circular-logo.png',
-  OFFICIAL_LOGO: '/assets/yara-circular-logo.png',
+  LOGO: '/assets/yara-logo-official.jpg',
+  CIRCULAR_LOGO: '/assets/yara-logo-official.jpg',
+  OFFICIAL_LOGO: '/assets/yara-logo-official.jpg',
   LOGO_PLACEHOLDER: '/assets/placeholders/logo.svg',
-  OFFICIAL_GOLD_SEAL: '/assets/yara-official-gold-seal.png',
-  EDUCATOR_SEAL: '/assets/yara-official-gold-seal.png',
+  OFFICIAL_GOLD_SEAL: '/assets/yara-seal-official.jpg',
+  EDUCATOR_SEAL: '/assets/yara-seal-official.jpg',
   CUT_LOGO: '/assets/logo-cut.jpg',
   
   // Auth Page

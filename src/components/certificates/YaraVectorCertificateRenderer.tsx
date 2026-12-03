@@ -209,6 +209,28 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+/**
+ * Dynamically scales text font size so long recipient names, institutions, or
+ * achievement badges fit cleanly on one line without overlapping borders or seals.
+ */
+function computeFittedFontSize(
+  text: string,
+  baseFontSize: number,
+  maxWidth: number,
+  letterSpacing = 0,
+  charWidthFactor = 0.56,
+  minFontSize = 12
+): number {
+  const longestLine = String(text || '')
+    .split('\n')
+    .reduce((max, line) => Math.max(max, line.trim().length), 0);
+  if (longestLine === 0 || maxWidth <= 0) return baseFontSize;
+  const estimatedWidth = longestLine * (baseFontSize * charWidthFactor + Math.max(0, letterSpacing));
+  if (estimatedWidth <= maxWidth) return baseFontSize;
+  const scaled = Math.floor((maxWidth / estimatedWidth) * baseFontSize);
+  return Math.max(minFontSize, Math.min(baseFontSize, scaled));
+}
+
 function buildStandaloneCertificateSvgMarkup(
   design: CertificateDesignDocument,
   certificateNumber: string,
@@ -292,17 +314,19 @@ function buildStandaloneCertificateSvgMarkup(
       const cx = layer.x + layer.width / 2;
       const cy = layer.y + layer.height / 2;
       const r = Math.min(layer.width, layer.height) / 2;
+      const zoomR = r * 1.28;
       parts.push(`
         <g opacity="${op}">
-          <defs><clipPath id="clip_${layer.id}"><circle cx="${cx}" cy="${cy}" r="${r - 3}" /></clipPath></defs>
+          <defs><clipPath id="clip_${layer.id}"><circle cx="${cx}" cy="${cy}" r="${r - 2.5}" /></clipPath></defs>
           <circle cx="${cx}" cy="${cy}" r="${r}" fill="${escapeXml(layer.backgroundColor || YARA_BRAND_COLORS.deepNavy)}" stroke="${escapeXml(layer.borderColor || YARA_BRAND_COLORS.metallicGold)}" stroke-width="3" />
-          ${href ? `<image href="${href}" x="${cx - (r - 4)}" y="${cy - (r - 4)}" width="${(r - 4) * 2}" height="${(r - 4) * 2}" preserveAspectRatio="xMidYMid meet" clip-path="url(#clip_${layer.id})" />` : ''}
+          ${href ? `<image href="${href}" x="${cx - zoomR}" y="${cy - zoomR}" width="${zoomR * 2}" height="${zoomR * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#clip_${layer.id})" />` : ''}
         </g>
       `);
     } else if (layer.type === 'signature_image' || layer.type === 'image') {
       const href = resolvedImages.get(layer.imageUrl || '') || layer.imageUrl || '';
+      const isSeal = layer.id === 'layer-official-seal' || (layer.imageUrl || '').includes('seal');
       parts.push(`
-        <g opacity="${op}">
+        <g opacity="${op}" ${isSeal ? 'style="mix-blend-mode:multiply"' : ''}>
           ${href ? `<image href="${href}" x="${layer.x}" y="${layer.y}" width="${layer.width}" height="${layer.height}" preserveAspectRatio="${layer.preserveAspectRatio !== false ? 'xMidYMid meet' : 'none'}" />` : ''}
           ${layer.type === 'signature_image' ? `<line x1="${layer.x - 10}" y1="${layer.y + layer.height + 2}" x2="${layer.x + layer.width + 10}" y2="${layer.y + layer.height + 2}" stroke="${YARA_BRAND_COLORS.deepNavy}" stroke-width="1.5" />` : ''}
         </g>
@@ -333,6 +357,7 @@ function buildStandaloneCertificateSvgMarkup(
       const y = layer.y;
       const w = layer.width;
       const h = layer.height;
+      const fittedFs = computeFittedFontSize(layer.text || '', layer.fontSize || 18, w - 76, 0, 0.56, 11);
       parts.push(`
         <g opacity="${op}">
           <defs>
@@ -343,7 +368,7 @@ function buildStandaloneCertificateSvgMarkup(
           </defs>
           <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="url(#ach_${layer.id})" stroke="${escapeXml(layer.borderColor || YARA_BRAND_COLORS.metallicGold)}" stroke-width="${layer.borderWidth || 2.5}" />
           <circle cx="${x + 30}" cy="${y + h / 2}" r="11" fill="none" stroke="#F5D77B" stroke-width="2" />
-          <text x="${x + w / 2 + 8}" y="${y + h / 2 + 6.5}" text-anchor="middle" fill="${escapeXml(layer.color || '#FFFFFF')}" font-size="${layer.fontSize || 19}" font-weight="${layer.fontWeight || 700}" font-family="Inter, Arial, sans-serif">${escapeXml(layer.text || '')}</text>
+          <text x="${x + w / 2 + 8}" y="${y + h / 2 + fittedFs * 0.34}" text-anchor="middle" fill="${escapeXml(layer.color || '#FFFFFF')}" font-size="${fittedFs}" font-weight="${layer.fontWeight || 700}" font-family="Inter, Arial, sans-serif">${escapeXml(layer.text || '')}</text>
         </g>
       `);
     } else if (layer.type === 'credential_id') {
@@ -395,7 +420,15 @@ function buildStandaloneCertificateSvgMarkup(
           : layer.textAlign === 'right'
           ? layer.x + layer.width
           : layer.x + layer.width / 2;
-      const fs = layer.fontSize || 18;
+      const charFactor = layer.fontStyle === 'italic' ? 0.54 : 0.58;
+      const fs = computeFittedFontSize(
+        raw,
+        layer.fontSize || 18,
+        Math.max(120, layer.width - 16),
+        layer.letterSpacing || 0,
+        charFactor,
+        11
+      );
       const lh = (layer.lineHeight || 1.28) * fs;
       const tspans = lines
         .map(
@@ -723,12 +756,13 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
         const cx = layer.x + layer.width / 2;
         const cy = layer.y + layer.height / 2;
         const r = Math.min(layer.width, layer.height) / 2;
+        const zoomR = r * 1.28;
         const clipId = `logo-clip-${layer.id}`;
         return (
           <g {...commonProps} transform={rotationTransform}>
             <defs>
               <clipPath id={clipId}>
-                <circle cx={cx} cy={cy} r={Math.max(4, r - 3)} />
+                <circle cx={cx} cy={cy} r={Math.max(4, r - 2.5)} />
               </clipPath>
             </defs>
             <circle
@@ -742,11 +776,11 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
             {layer.imageUrl && (
               <image
                 href={layer.imageUrl}
-                x={cx - (r - 4)}
-                y={cy - (r - 4)}
-                width={(r - 4) * 2}
-                height={(r - 4) * 2}
-                preserveAspectRatio="xMidYMid meet"
+                x={cx - zoomR}
+                y={cy - zoomR}
+                width={zoomR * 2}
+                height={zoomR * 2}
+                preserveAspectRatio="xMidYMid slice"
                 clipPath={`url(#${clipId})`}
               />
             )}
@@ -756,8 +790,16 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
 
       case 'signature_image':
       case 'image': {
+        const isSeal = layer.id === 'layer-official-seal' || (layer.imageUrl || '').includes('seal');
         return (
-          <g {...commonProps} transform={rotationTransform}>
+          <g
+            {...commonProps}
+            transform={rotationTransform}
+            style={{
+              ...commonProps.style,
+              ...(isSeal ? { mixBlendMode: 'multiply' as const } : {})
+            }}
+          >
             {layer.imageUrl ? (
               <image
                 href={layer.imageUrl}
@@ -825,6 +867,7 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
       case 'achievement_badge': {
         const { x, y, width: w, height: h } = layer;
         const gradId = `ach-grad-${layer.id}`;
+        const fittedFs = computeFittedFontSize(layer.text || '', layer.fontSize || 18, w - 76, 0, 0.56, 11);
         return (
           <g {...commonProps} transform={rotationTransform}>
             <defs>
@@ -852,10 +895,10 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
             </g>
             <text
               x={x + w / 2 + 10}
-              y={y + h / 2 + 6.5}
+              y={y + h / 2 + fittedFs * 0.34}
               textAnchor="middle"
               fill={layer.color || '#FFFFFF'}
-              fontSize={layer.fontSize || 19}
+              fontSize={fittedFs}
               fontWeight={layer.fontWeight || 700}
               fontFamily={layer.fontFamily || "'Inter', sans-serif"}
             >
@@ -1039,7 +1082,15 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
             : layer.textAlign === 'right'
             ? layer.x + layer.width
             : layer.x + layer.width / 2;
-        const fs = layer.fontSize || 18;
+        const charFactor = layer.fontStyle === 'italic' ? 0.54 : 0.58;
+        const fs = computeFittedFontSize(
+          displayText,
+          layer.fontSize || 18,
+          Math.max(120, layer.width - 16),
+          layer.letterSpacing || 0,
+          charFactor,
+          11
+        );
         const lh = (layer.lineHeight || 1.28) * fs;
 
         return (

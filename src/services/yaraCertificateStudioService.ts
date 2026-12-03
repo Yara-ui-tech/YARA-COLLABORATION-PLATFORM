@@ -250,9 +250,9 @@ export function createDefaultYaraDesign(options?: {
       visible: true,
       locked: false,
       x: 421,
-      y: 312,
+      y: 304,
       width: 280,
-      height: 38,
+      height: 36,
       opacity: 1,
       text: 'AWARDED TO',
       fontFamily: "'Inter', 'Segoe UI', sans-serif",
@@ -270,17 +270,17 @@ export function createDefaultYaraDesign(options?: {
       bindingKey: 'recipientName',
       visible: true,
       locked: false,
-      x: 110,
-      y: 368,
-      width: 902,
-      height: 82,
+      x: 151,
+      y: 358,
+      width: 820,
+      height: 70,
       opacity: 1,
       text: options?.recipientName || 'Rukarwa Kiriana',
       fontFamily: "Georgia, 'Times New Roman', serif",
-      fontSize: 64,
+      fontSize: 56,
       fontWeight: 700,
       fontStyle: 'italic',
-      letterSpacing: 0.5,
+      letterSpacing: 0.4,
       textAlign: 'center',
       color: YARA_BRAND_COLORS.deepNavy
     },
@@ -291,14 +291,14 @@ export function createDefaultYaraDesign(options?: {
       bindingKey: 'institutionLine',
       visible: !hideInstitution,
       locked: false,
-      x: 150,
-      y: 454,
-      width: 822,
-      height: 32,
+      x: 161,
+      y: 440,
+      width: 720,
+      height: 30,
       opacity: 1,
       text: institutionText,
       fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 18,
+      fontSize: 17,
       fontWeight: 600,
       fontStyle: 'normal',
       letterSpacing: 0.3,
@@ -312,20 +312,34 @@ export function createDefaultYaraDesign(options?: {
       bindingKey: 'achievementBadge',
       visible: true,
       locked: false,
-      x: 271,
-      y: 500,
+      x: 246,
+      y: 492,
       width: 580,
       height: 48,
       opacity: 1,
       text: options?.achievement || 'Distinction in Educational AI Pedagogy',
       fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 19,
+      fontSize: 18,
       fontWeight: 700,
       color: '#FFFFFF',
       backgroundColor: YARA_BRAND_COLORS.royalBlue,
       secondaryColor: YARA_BRAND_COLORS.deepNavy,
       borderColor: YARA_BRAND_COLORS.metallicGold,
       borderWidth: 2.5
+    },
+    {
+      id: 'layer-official-seal',
+      name: 'Official YARA Gold Seal',
+      type: 'image',
+      visible: true,
+      locked: false,
+      x: 904,
+      y: 442,
+      width: 136,
+      height: 136,
+      opacity: 1,
+      imageUrl: ASSETS.OFFICIAL_GOLD_SEAL,
+      preserveAspectRatio: true
     },
     {
       id: 'layer-signature',
@@ -497,8 +511,29 @@ export function populateDesignWithRecord(
     if (layer.bindingKey === 'verifyInstructions') {
       return { ...layer, verifyUrlLabel: YARA_OFFICIAL_DOMAIN };
     }
+    if (layer.type === 'logo' && layer.imageUrl?.includes('yara-circular-logo')) {
+      return { ...layer, imageUrl: ASSETS.LOGO };
+    }
     return layer;
   });
+
+  if (!cloned.layers.some(l => l.id === 'layer-official-seal')) {
+    cloned.layers.push({
+      id: 'layer-official-seal',
+      name: 'Official YARA Gold Seal',
+      type: 'image',
+      visible: true,
+      locked: false,
+      x: 904,
+      y: 442,
+      width: 136,
+      height: 136,
+      opacity: 1,
+      imageUrl: ASSETS.OFFICIAL_GOLD_SEAL,
+      preserveAspectRatio: true
+    });
+  }
+
   return cloned;
 }
 
