@@ -372,7 +372,7 @@ const INTENT_RULES: IntentRule[] = [
       /\byara\s+tag\b/i
     ],
     answer:
-      'YARA is proudly showcasing African youth robotics and AI education at the Econet E-Novate Expo 2026. Attendees representing YARA can claim their official certificate-style YARA Representative Tag with a verifiable QR code at yaria dot tech slash econet dash expo.'
+      'YARA is proudly showcasing African youth robotics and AI education at the Econet E-Novate Expo 2026. Attendees representing YARA can claim their official YARA Certificate of Representation with a verifiable QR code at yaria dot tech slash econet dash expo.'
   },
   {
     id: 'contact_website',

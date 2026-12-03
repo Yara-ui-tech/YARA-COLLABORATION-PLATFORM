@@ -308,44 +308,44 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
         </text>
       </g>
 
-      {/* 5. MAIN CERTIFICATE-STYLE CONTENT (CLEAN, UNCLUTTERED, NATIONWIDE YARA BRANDING) */}
+      {/* 5. MAIN CERTIFICATE OF REPRESENTATION CONTENT (CLEAN, PRESTIGIOUS, UNCLUTTERED) */}
       <text
         x="700"
-        y="302"
+        y="300"
         textAnchor="middle"
         fill="#06143F"
-        fontSize="54"
+        fontSize="50"
         fontWeight="700"
-        letterSpacing="3"
+        letterSpacing="2.8"
         fontFamily="Georgia, 'Times New Roman', serif"
       >
-        YARA REPRESENTATIVE TAG
+        CERTIFICATE OF REPRESENTATION
       </text>
 
       {/* Elegant Gold Divider Accent */}
       <g>
-        <line x1="420" y1="326" x2="678" y2="326" stroke="url(#expoCertGoldGrad)" strokeWidth="2" />
-        <polygon points="700,318 708,326 700,334 692,326" fill="#D9A52B" />
-        <line x1="722" y1="326" x2="980" y2="326" stroke="url(#expoCertGoldGrad)" strokeWidth="2" />
+        <line x1="400" y1="324" x2="678" y2="324" stroke="url(#expoCertGoldGrad)" strokeWidth="2" />
+        <polygon points="700,316 708,324 700,332 692,324" fill="#D9A52B" />
+        <line x1="722" y1="324" x2="1000" y2="324" stroke="url(#expoCertGoldGrad)" strokeWidth="2" />
       </g>
 
-      {/* Gold Ribbon Banner: PROUDLY REPRESENTING YARA */}
+      {/* Gold Ribbon Banner: THIS CERTIFIES THAT */}
       <g>
         <polygon
-          points="480,354 920,354 904,376 920,398 480,398 496,376"
+          points="515,352 885,352 870,374 885,396 515,396 530,374"
           fill="url(#expoCertGoldGrad)"
         />
         <text
           x="700"
-          y="382"
+          y="380"
           textAnchor="middle"
           fill="#06143F"
           fontSize="16"
           fontWeight="900"
-          letterSpacing="3.8"
+          letterSpacing="4.2"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          PROUDLY REPRESENTING YARA
+          THIS CERTIFIES THAT
         </text>
       </g>
 
@@ -384,7 +384,7 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
         fontStyle="italic"
         fontFamily="Georgia, 'Times New Roman', serif"
       >
-        Attended the
+        attended the
       </text>
 
       <text
@@ -463,11 +463,11 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
           letterSpacing="2"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          OFFICIAL YARA ACCREDITATION
+          OFFICIAL YARA SEAL
         </text>
       </g>
 
-      {/* Center: Credential Tag ID & Nationwide YARA Brand Callout */}
+      {/* Center: Credential ID & Nationwide YARA Brand Callout */}
       <g>
         <text
           x="700"
@@ -479,7 +479,7 @@ export const YaraEconetDelegateTagCanvas: React.FC<Props> = ({
           letterSpacing="2.4"
           fontFamily="'Inter', Arial, sans-serif"
         >
-          REPRESENTATIVE TAG ID
+          CREDENTIAL ID
         </text>
         <rect
           x="525"

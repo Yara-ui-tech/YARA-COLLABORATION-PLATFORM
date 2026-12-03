@@ -244,7 +244,7 @@ export default function Home() {
                 Join YARA at the Econet E-Novate Expo 2026!
               </h2>
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                Register for <strong className="text-white">FREE</strong> on <strong className="text-cyan-300">{ECONET_EXPO_REGISTER_DISPLAY}</strong>, then generate your official <strong className="text-[#F5D77B]">YARA × Econet Expo “I&apos;m Attending” Delegate Tag &amp; QR Accreditation</strong> showing you represent the Young Africans Robotics Association.
+                Register for <strong className="text-white">FREE</strong> on <strong className="text-cyan-300">{ECONET_EXPO_REGISTER_DISPLAY}</strong>, then claim your official <strong className="text-[#F5D77B]">YARA Certificate of Representation</strong> certifying that you represented the Young Africans Robotics Association at the Econet E-Novate Expo 2026.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">

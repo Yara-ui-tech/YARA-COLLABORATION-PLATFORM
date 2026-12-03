@@ -95,7 +95,7 @@ export default function EconetEnovateExpo() {
       // Build matching verifiable certificate record in YARA registry (www.yaria.tech/verify/<ID>)
       const certDesign = createDefaultYaraDesign({
         category: 'competitions-arena',
-        certificateTitle: 'YARA REPRESENTATIVE TAG',
+        certificateTitle: 'CERTIFICATE OF REPRESENTATION',
         programmeSubtitle: 'ECONET E-NOVATE EXPO 2026',
         recipientName: cleanName,
         institution: 'Young Africans Robotics Association (YARA)',
@@ -114,7 +114,7 @@ export default function EconetEnovateExpo() {
         province: '',
         programme: 'Econet E-Novate Expo 2026 — Representing YARA',
         category: 'competitions-arena',
-        certificate_title: 'YARA REPRESENTATIVE TAG',
+        certificate_title: 'CERTIFICATE OF REPRESENTATION',
         achievement: `Attended Econet E-Novate Expo 2026 Representing YARA (${cleanRole})`,
         issue_date: '2026',
         status: 'valid',
@@ -130,10 +130,10 @@ export default function EconetEnovateExpo() {
       });
 
       setNotice(
-        `Your official YARA × Econet E-Novate Expo 2026 Tag (${accreditationId}) is ready and verifiable at www.yaria.tech/verify/${accreditationId}!`
+        `Your official YARA Certificate of Representation (${accreditationId}) is ready and verifiable at www.yaria.tech/verify/${accreditationId}!`
       );
     } catch (err: any) {
-      alert(err?.message || 'Could not generate your delegate tag. Please try again.');
+      alert(err?.message || 'Could not generate your Certificate of Representation. Please try again.');
     } finally {
       setGenerating(false);
     }
@@ -144,7 +144,7 @@ export default function EconetEnovateExpo() {
     setDownloading('png');
     try {
       const safe = generatedTag.fullName.replace(/[^a-zA-Z0-9]/g, '_');
-      await downloadDelegateTagPng(tagSvgRef.current, `YARA_Econet_Expo_2026_${safe}.png`);
+      await downloadDelegateTagPng(tagSvgRef.current, `YARA_Certificate_of_Representation_2026_${safe}.png`);
     } finally {
       setDownloading(null);
     }
@@ -155,7 +155,7 @@ export default function EconetEnovateExpo() {
     setDownloading('pdf');
     try {
       const safe = generatedTag.fullName.replace(/[^a-zA-Z0-9]/g, '_');
-      await downloadDelegateTagPdf(tagSvgRef.current, `YARA_Econet_Expo_2026_${safe}.pdf`);
+      await downloadDelegateTagPdf(tagSvgRef.current, `YARA_Certificate_of_Representation_2026_${safe}.pdf`);
     } finally {
       setDownloading(null);
     }
@@ -163,8 +163,8 @@ export default function EconetEnovateExpo() {
 
   const handleShareWhatsApp = () => {
     const text = generatedTag
-      ? `I represented the Young Africans Robotics Association (YARA) at the Econet E-Novate Expo 2026! 🤖🇿🇼\n\nVerify my official YARA Representative Tag: https://www.yaria.tech/verify/${generatedTag.accreditationId}\n\nJoin YARA & explore robotics, AI, and certified online courses: https://www.yaria.tech`
-      : `Join the Young Africans Robotics Association (YARA) at the Econet E-Novate Expo 2026! 🤖🇿🇼\n\nRegister FREE for the Expo: ${ECONET_EXPO_REGISTER_URL}\nClaim your official YARA Representative Tag: https://www.yaria.tech/econet-expo`;
+      ? `I proudly represented the Young Africans Robotics Association (YARA) at the Econet E-Novate Expo 2026! 🤖🇿🇼\n\nVerify my official YARA Certificate of Representation: https://www.yaria.tech/verify/${generatedTag.accreditationId}\n\nJoin YARA & explore robotics, AI, and certified online courses: https://www.yaria.tech`
+      : `Join the Young Africans Robotics Association (YARA) at the Econet E-Novate Expo 2026! 🤖🇿🇼\n\nRegister FREE for the Expo: ${ECONET_EXPO_REGISTER_URL}\nClaim your official YARA Certificate of Representation: https://www.yaria.tech/econet-expo`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -203,7 +203,7 @@ export default function EconetEnovateExpo() {
           </h1>
 
           <p className="max-w-2xl mx-auto text-sm sm:text-base text-slate-300 leading-relaxed">
-            YARA is proudly helping promote Zimbabwe’s premier innovation showcase. Register for <strong className="text-white">FREE</strong> on Econet’s official portal, then generate your official <strong className="text-[#F5D77B]">YARA × Econet E-Novate Expo 2026 Delegate Tag &amp; Attendance Accreditation</strong> to share on social media and verify on <strong className="text-cyan-300">www.yaria.tech</strong>.
+            YARA is proudly helping promote Zimbabwe’s premier innovation showcase. Register for <strong className="text-white">FREE</strong> on Econet’s official portal, then generate your official <strong className="text-[#F5D77B]">YARA Certificate of Representation</strong> to share on social media and verify on <strong className="text-cyan-300">www.yaria.tech</strong>.
           </p>
 
           {/* Event Details & Countdown Strip */}
@@ -258,13 +258,13 @@ export default function EconetEnovateExpo() {
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[#F5D77B]">
                 <Award className="w-4 h-4" />
-                <span>Step 2 • Official YARA Accreditation Tag</span>
+                <span>Step 2 • Official Certificate of Representation</span>
               </div>
               <h2 className="text-xl font-black text-white">
-                Create Your YARA × Econet Expo Tag
+                Claim Your Certificate of Representation
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Already registered at <a href={ECONET_EXPO_REGISTER_URL} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline font-bold">{ECONET_EXPO_REGISTER_DISPLAY}</a>? Claim your official YARA Member &amp; Delegate Tag accrediting your attendance at the 2026 Edition representing YARA.
+                Already registered at <a href={ECONET_EXPO_REGISTER_URL} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline font-bold">{ECONET_EXPO_REGISTER_DISPLAY}</a>? Claim your official YARA Certificate of Representation certifying that you attended the Econet E-Novate Expo 2026 representing YARA.
               </p>
             </div>
 
@@ -347,10 +347,10 @@ export default function EconetEnovateExpo() {
                 <UserCheck className="w-4 h-4" />
                 <span>
                   {generating
-                    ? 'Issuing YARA Accreditation Tag...'
+                    ? 'Issuing Certificate of Representation...'
                     : generatedTag
-                    ? 'Issue Another YARA Delegate Tag'
-                    : 'Generate My YARA Delegate Tag & Accreditation'}
+                    ? 'Issue Another Certificate of Representation'
+                    : 'Generate My Certificate of Representation'}
                 </span>
               </button>
             </form>
@@ -365,7 +365,7 @@ export default function EconetEnovateExpo() {
                     className="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    <span>{downloading === 'png' ? 'Saving...' : 'Download HD Tag (PNG)'}</span>
+                    <span>{downloading === 'png' ? 'Saving...' : 'Download PNG'}</span>
                   </button>
                   <button
                     type="button"
@@ -381,7 +381,7 @@ export default function EconetEnovateExpo() {
                 <div className="flex items-center justify-between gap-2 text-[11px] bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2.5">
                   <span className="flex items-center gap-1.5 text-emerald-300 font-bold">
                     <ShieldCheck className="w-4 h-4" />
-                    <span>QR Accreditation Active</span>
+                    <span>QR Verification Active</span>
                   </span>
                   <Link
                     to={`/verify/${encodeURIComponent(generatedTag.accreditationId)}`}
@@ -402,11 +402,11 @@ export default function EconetEnovateExpo() {
                 <QrCode className="w-4 h-4" />
                 <span>
                   {generatedTag
-                    ? `Official Issued YARA Tag (${generatedTag.accreditationId})`
-                    : 'Live YARA × Econet Expo Tag Preview'}
+                    ? `Official Certificate of Representation (${generatedTag.accreditationId})`
+                    : 'Live Certificate of Representation Preview'}
                 </span>
               </span>
-              <span className="text-[11px] text-slate-400">Certificate-Style A4 Landscape • Share &amp; Print Ready</span>
+              <span className="text-[11px] text-slate-400">Official A4 Landscape • Share &amp; Print Ready</span>
             </div>
 
             <div className="p-2 sm:p-3 rounded-3xl bg-[#06143F] border-2 border-[#D9A52B]/50 shadow-2xl">
