@@ -42,6 +42,7 @@ import AiForEducatorsBootcamp from './pages/events/AiForEducatorsBootcamp';
 import EducatorPortal from './pages/EducatorPortal';
 import YaraLiveHub from './pages/YaraLiveHub';
 import YaraKids from './pages/YaraKids';
+import ExpoShowcase from './pages/ExpoShowcase';
 import { PortalProvider } from './context/PortalContext';
 import FriendlyPlatformGuide from './components/FriendlyPlatformGuide';
 
@@ -269,6 +270,14 @@ const AppContent = () => {
             <Route path="/gbv" element={<GbvPreventionPage />} />
             <Route path="/report-concern" element={<ReportConcernPage />} />
           </Route>
+
+          {/* ========================================================= */}
+          {/* ECONET E-NOVATION EXPO LIVE PRESENTATION & KIOSK MODE     */}
+          {/* ========================================================= */}
+          <Route path="/expo" element={<ExpoShowcase />} />
+          <Route path="/exhibition" element={<ExpoShowcase />} />
+          <Route path="/showcase" element={<ExpoShowcase />} />
+          <Route path="/pitch" element={<ExpoShowcase />} />
 
           {/* ========================================================= */}
           {/* AUTHENTICATION & ACCESS ENTRY POINTS                      */}

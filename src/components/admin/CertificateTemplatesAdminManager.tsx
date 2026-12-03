@@ -621,7 +621,7 @@ export default function CertificateTemplatesAdminManager() {
                   issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
                   verifyHeading: editForm.verify_heading || 'VERIFY',
                   verifySubtext: editForm.verify_subtext || 'Scan the QR Code or visit',
-                  verifyDisplayUrl: editForm.verify_display_url || 'yara.org/verify'
+                  verifyDisplayUrl: editForm.verify_display_url || 'www.yaria.tech'
                 }}
                 onChange={(updated: MasterCertificateData) => {
                   setEditForm({
@@ -728,7 +728,7 @@ export default function CertificateTemplatesAdminManager() {
                     issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
                     verifyHeading: previewTemplate.verify_heading || 'VERIFY',
                     verifySubtext: previewTemplate.verify_subtext || 'Scan the QR Code or visit',
-                    verifyDisplayUrl: previewTemplate.verify_display_url || 'yara.org/verify',
+                    verifyDisplayUrl: previewTemplate.verify_display_url || 'www.yaria.tech',
                     hasPartner: previewTemplate.has_partner,
                     partnerName: previewTemplate.partner_name,
                     partnerLogoUrl: previewTemplate.partner_logo_url

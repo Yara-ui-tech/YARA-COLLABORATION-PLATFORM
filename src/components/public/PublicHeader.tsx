@@ -22,11 +22,11 @@ export default function PublicHeader() {
   // Clean, focused primary navigation tabs (6 essential items)
   const navLinks = [
     { label: 'Home', path: '/' },
+    { label: 'Expo Deck', path: '/expo' },
     { label: 'Academy', path: '/learn' },
     { label: 'Shop', path: '/shop' },
     { label: 'Competitions', path: '/competitions' },
-    { label: 'Chapters', path: '/chapters' },
-    { label: 'Contact', path: '/contact' },
+    { label: 'Partners', path: '/partners' },
   ];
 
   const isActive = (path: string) => {
@@ -53,8 +53,8 @@ export default function PublicHeader() {
                 <span className="text-lg font-black tracking-tight text-white group-hover:text-blue-400 transition-colors">
                   YARA
                 </span>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                  AFRICA
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#D9A52B]/20 text-[#F5D77B] border border-[#D9A52B]/40">
+                  yaria.tech
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 font-medium tracking-wide hidden sm:block">

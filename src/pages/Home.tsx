@@ -1,21 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { 
-  Globe, 
   BookOpen, 
-  Trophy, 
   GraduationCap, 
   ArrowRight, 
   ChevronRight,
   Sparkles,
   ShieldCheck,
-  Cpu,
-  Layers,
   ArrowUpRight,
   ShoppingBag,
-  Users,
   Bot,
-  ThumbsUp
+  ThumbsUp,
+  Presentation,
+  Award,
+  CheckCircle2,
+  Building2,
+  QrCode
 } from 'lucide-react';
 import { DynamicSectionRenderer } from '../components/DynamicSectionRenderer';
 import { OrganizationPost } from '../types/organizationPosts';
@@ -23,12 +23,30 @@ import { getOrganizationPosts } from '../services/organizationPostsService';
 import { getLiveTotalModulesCount } from '../services/unifiedCourseService';
 import { likesService } from '../services/likesService';
 import { useAuth } from '../components/AuthContext';
+import { YaraVectorCertificateRenderer } from '../components/certificates/YaraVectorCertificateRenderer';
+import { createDefaultYaraDesign } from '../services/yaraCertificateStudioService';
+import { YARA_OFFICIAL_DOMAIN } from '../types/certificateDesigner';
 
 export default function Home() {
   const { profile } = useAuth();
   const [recentPosts, setRecentPosts] = useState<OrganizationPost[]>([]);
   const [moduleCount, setModuleCount] = useState<number>(0);
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
+
+  const showcaseCertificate = useMemo(
+    () =>
+      createDefaultYaraDesign({
+        category: 'ai-for-educators',
+        certificateTitle: 'CERTIFICATE OF COMPLETION',
+        programmeSubtitle: 'AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION',
+        recipientName: 'Rukarwa Kiriana',
+        achievement: 'Distinction in Educational AI Pedagogy',
+        certificateNumber: 'YARA-AI-EDU-2026-0001',
+        issueDate: '20 September 2026',
+        hideInstitution: true
+      }),
+    []
+  );
 
   useEffect(() => {
     async function loadFeed() {
@@ -47,7 +65,6 @@ export default function Home() {
           setRecentPosts(hydrated);
           setLikedPostIds(liked);
 
-          // Background reconcile with Supabase likes table
           likesService.syncUserLikes('post', slice.map(p => p.id), profile?.id, profile?.email).then(() => {
             const recheck = slice.filter(p => likesService.isLiked('post', p.id, profile?.id, profile?.email)).map(p => p.id);
             setLikedPostIds(recheck);
@@ -87,78 +104,97 @@ export default function Home() {
   };
 
   return (
-    <div className="bg-slate-950 text-white font-sans selection:bg-amber-400 selection:text-black">
+    <div className="bg-[#040B24] text-white font-sans selection:bg-[#D9A52B] selection:text-[#06143F]">
       
       {/* =========================================================================
-          1. FERRARI-STYLE MINIMALIST HERO
-          Bold, cinematic, razor-sharp typography, ultra-clean presentation
+          1. EXECUTIVE HERO — EXHIBITION & INVESTOR PRESENTATION GRADE
          ========================================================================= */}
-      <section className="relative min-h-[85vh] flex items-center justify-center overflow-hidden border-b border-slate-900">
-        {/* Cinematic Background Lighting */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(37,99,235,0.22),rgba(255,255,255,0))] pointer-events-none" />
-        <div className="absolute top-1/4 -left-32 w-96 h-96 bg-blue-600/10 rounded-full blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-10 -right-32 w-96 h-96 bg-amber-500/10 rounded-full blur-[140px] pointer-events-none" />
+      <section className="relative min-h-[86vh] flex items-center justify-center overflow-hidden border-b border-white/10">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_75%_at_50%_-20%,rgba(37,139,232,0.24),rgba(4,11,36,0))] pointer-events-none" />
+        <div className="absolute top-1/4 -left-32 w-96 h-96 bg-[#073B91]/25 rounded-full blur-[130px] pointer-events-none" />
+        <div className="absolute bottom-10 -right-32 w-96 h-96 bg-[#D9A52B]/12 rounded-full blur-[140px] pointer-events-none" />
 
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center relative z-10 space-y-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-18 text-center relative z-10 space-y-8">
           
-          {/* Subtle Tagline */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-slate-300 text-xs font-semibold tracking-widest uppercase">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            <span>YOUNG AFRICANS ROBOTICS ASSOCIATION</span>
-            <span className="text-slate-600">•</span>
-            <span className="text-amber-400 font-bold">2026 SEASON</span>
+          {/* Featured Expo Showcase Pill */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              to="/expo"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#06143F]/90 hover:bg-[#073B91]/80 border border-[#D9A52B]/50 text-[#F5D77B] text-xs font-bold tracking-wider uppercase transition shadow-lg shadow-amber-500/10"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#F5D77B]" />
+              <span>Econet E-Novation Expo Showcase</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
           {/* Primary High-Impact Headline */}
-          <div className="space-y-3">
+          <div className="space-y-4">
+            <p className="text-xs font-black tracking-[0.26em] uppercase text-cyan-300">
+              Young Africans Robotics Association • {YARA_OFFICIAL_DOMAIN}
+            </p>
             <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black tracking-tighter uppercase leading-[0.95] text-white">
               INNOVATE LOCAL.<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-300 to-amber-300">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#258BE8] via-cyan-300 to-[#F5D77B]">
                 BUILD GLOBAL.
               </span>
             </h1>
-            <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-400 font-light tracking-wide leading-relaxed pt-2">
-              Equipping Africa’s next generation of builders with hands-on technical skills in <span className="text-white font-medium">Robotics</span>, <span className="text-white font-medium">Autonomous Systems</span>, and <span className="text-white font-medium">AI Engineering</span>.
+            <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-300 font-light tracking-wide leading-relaxed pt-1">
+              Africa’s full-stack ecosystem for <span className="text-white font-semibold">Robotics &amp; AI Education</span>,{' '}
+              <span className="text-white font-semibold">Hardware Supply</span>, and{' '}
+              <span className="text-white font-semibold">QR-Verified Technical Accreditation</span>.
             </p>
           </div>
 
-          {/* Confident, High-Impact CTAs */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
+          {/* Confident, Executive CTAs */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
             <Link
               to="/learn"
-              className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#00C6FF] to-[#1976D2] hover:from-[#1976D2] hover:to-[#0D47A1] text-white font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-cyan-500/25 flex items-center justify-center gap-2 group cursor-pointer"
+              className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#258BE8] to-[#073B91] hover:brightness-110 text-white font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 group cursor-pointer"
             >
               <Bot className="w-4 h-4 text-white" />
-              <span>ENTER ROBOTICS ACADEMY</span>
+              <span>Enter Robotics Academy</span>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>
 
             <Link
-              to="/shop"
-              className="w-full sm:w-auto px-8 py-4 rounded-full bg-slate-900 hover:bg-slate-800 text-white border border-slate-800 hover:border-slate-700 font-bold text-xs uppercase tracking-widest transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer"
+              to="/expo"
+              className="w-full sm:w-auto px-8 py-4 rounded-full bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-widest transition-all duration-300 shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
             >
-              <ShoppingBag className="w-4 h-4 text-emerald-400" />
-              <span>HARDWARE SHOP</span>
+              <Presentation className="w-4 h-4" />
+              <span>Launch Expo Deck</span>
+            </Link>
+
+            <Link
+              to="/verify"
+              className="w-full sm:w-auto px-7 py-4 rounded-full bg-white/5 hover:bg-white/10 text-white border border-white/15 font-bold text-xs uppercase tracking-widest transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>Verify Credential</span>
             </Link>
           </div>
 
-          {/* Minimalist Stats Strip */}
-          <div className="pt-12 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto border-t border-slate-900 text-left">
+          {/* Executive Impact Telemetry Strip */}
+          <div className="pt-12 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto border-t border-white/10 text-left">
             <div>
               <p className="text-3xl font-black text-white tracking-tight">1,200+</p>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold mt-0.5">Innovators Reached</p>
+              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Innovators Reached</p>
             </div>
             <div>
               <p className="text-3xl font-black text-white tracking-tight">14+</p>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold mt-0.5">Provincial Hubs</p>
+              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Provincial Hubs</p>
             </div>
             <div>
-              <p className="text-3xl font-black text-white tracking-tight">100%</p>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold mt-0.5">Gender Parity</p>
+              <p className="text-3xl font-black text-[#F5D77B] tracking-tight">50 / 50</p>
+              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Gender Parity Rule</p>
             </div>
             <div>
-              <p className="text-3xl font-black text-cyan-400 tracking-tight">{moduleCount}</p>
-              <p className="text-xs text-slate-500 uppercase tracking-wider font-semibold mt-0.5">Micro-Modules</p>
+              <p className="text-3xl font-black text-cyan-300 tracking-tight">
+                {moduleCount > 0 ? `${moduleCount}+` : 'QR'}
+              </p>
+              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">
+                {moduleCount > 0 ? 'Accredited Modules' : 'Verified Credentials'}
+              </p>
             </div>
           </div>
 
@@ -166,88 +202,190 @@ export default function Home() {
       </section>
 
       {/* =========================================================================
-          2. CORE ECOSYSTEM PILLARS (Clean, Architectural, Minimalist)
+          2. CORE ECOSYSTEM PILLARS (3 Clean Architectural Cards)
          ========================================================================= */}
       <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-black uppercase tracking-[0.22em] text-[#F5D77B]">
+              Integrated STEM Infrastructure
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight mt-1">
+              Built for Schools, Innovators &amp; Industry
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-400 max-w-md">
+            Role-secured Member, Mentor, and Executive Admin portals engineered for real-world African classrooms.
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Card 1: Academy */}
           <Link
             to="/learn"
-            className="group relative p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 hover:border-blue-500/60 hover:bg-slate-900 transition-all duration-300 flex flex-col justify-between space-y-8"
+            className="group relative p-8 rounded-3xl bg-[#06143F]/60 border border-white/10 hover:border-[#258BE8]/60 hover:bg-[#06143F] transition-all duration-300 flex flex-col justify-between space-y-8"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
+              <div className="w-12 h-12 rounded-2xl bg-[#258BE8]/15 border border-[#258BE8]/30 flex items-center justify-center text-cyan-300">
                 <BookOpen className="w-5 h-5" />
               </div>
-              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-blue-400 transition-colors">
-                Robotics Academy
+              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-cyan-300 transition-colors">
+                Robotics &amp; AI Academy
               </h3>
-              <p className="text-xs text-slate-400 font-light leading-relaxed">
-                Step-by-step curriculum from foundational electronics to embedded MicroPython, C++, and accredited STEM graduation.
+              <p className="text-xs text-slate-300 font-light leading-relaxed">
+                Structured curriculum from foundational electronics to embedded MicroPython, C++, AI for Educators, and accredited graduation.
               </p>
             </div>
-            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-blue-400 group-hover:gap-2.5 transition-all">
+            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-cyan-300 group-hover:gap-2.5 transition-all">
               <span>Enter Academy</span>
               <ArrowUpRight className="w-4 h-4" />
             </div>
           </Link>
 
-          {/* Card 2: Hardware Shop */}
           <Link
             to="/shop"
-            className="group relative p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 hover:border-emerald-500/60 hover:bg-slate-900 transition-all duration-300 flex flex-col justify-between space-y-8"
+            className="group relative p-8 rounded-3xl bg-[#06143F]/60 border border-white/10 hover:border-emerald-400/60 hover:bg-[#06143F] transition-all duration-300 flex flex-col justify-between space-y-8"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
                 <ShoppingBag className="w-5 h-5" />
               </div>
-              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-emerald-400 transition-colors">
-                Hardware Shop
+              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-emerald-300 transition-colors">
+                Hardware &amp; Kits Supply
               </h3>
-              <p className="text-xs text-slate-400 font-light leading-relaxed">
-                Order genuine robotics starter kits, ESP32 boards, ultrasonic sensors, motors, multimeters, and electronic components.
+              <p className="text-xs text-slate-300 font-light leading-relaxed">
+                Genuine robotics starter kits, ESP32 microcontrollers, ultrasonic sensors, actuators, and electronic lab kits for school clubs.
               </p>
             </div>
-            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-400 group-hover:gap-2.5 transition-all">
+            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-300 group-hover:gap-2.5 transition-all">
               <span>Explore Shop</span>
               <ArrowUpRight className="w-4 h-4" />
             </div>
           </Link>
 
-          {/* Card 3: School Chapters */}
           <Link
             to="/chapters"
-            className="group relative p-8 rounded-3xl bg-slate-900/60 border border-slate-800/80 hover:border-purple-500/60 hover:bg-slate-900 transition-all duration-300 flex flex-col justify-between space-y-8"
+            className="group relative p-8 rounded-3xl bg-[#06143F]/60 border border-white/10 hover:border-[#D9A52B]/60 hover:bg-[#06143F] transition-all duration-300 flex flex-col justify-between space-y-8"
           >
             <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
+              <div className="w-12 h-12 rounded-2xl bg-[#D9A52B]/15 border border-[#D9A52B]/30 flex items-center justify-center text-[#F5D77B]">
                 <GraduationCap className="w-5 h-5" />
               </div>
-              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-purple-400 transition-colors">
-                School Chapters
+              <h3 className="text-xl font-black text-white tracking-tight group-hover:text-[#F5D77B] transition-colors">
+                Chapters &amp; National Arena
               </h3>
-              <p className="text-xs text-slate-400 font-light leading-relaxed">
-                Charter an official robotics club at your school or university with kits, mentorship, and regional league qualifiers.
+              <p className="text-xs text-slate-300 font-light leading-relaxed">
+                Charter an official robotics club at your school or university with mentorship, 50/50 gender equity, and national qualifiers.
               </p>
             </div>
-            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-purple-400 group-hover:gap-2.5 transition-all">
+            <div className="pt-4 flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#F5D77B] group-hover:gap-2.5 transition-all">
               <span>Explore Chapters</span>
               <ArrowUpRight className="w-4 h-4" />
             </div>
           </Link>
-
         </div>
       </section>
 
       {/* =========================================================================
-          3. MINIMALIST PRESS / DISPATCH (Only if available)
+          3. LIVE ACCREDITATION & VERIFIABLE CREDENTIALS SHOWCASE
+         ========================================================================= */}
+      <section className="py-20 border-y border-white/10 bg-[#06143F]/45">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <div className="lg:col-span-5 space-y-5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Anti-Fraud Accreditation Engine</span>
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">
+              Instant QR-Verified Credentials on {YARA_OFFICIAL_DOMAIN}
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Every graduate of our Robotics Academy, National Championships, and AI for Educators Bootcamp receives a vector-sharp, microtext-watermarked credential verified directly against our live database.
+            </p>
+            <ul className="space-y-2.5 text-xs text-slate-200 font-medium">
+              {[
+                'Unique non-duplicate serial numbers (YARA-[PROGRAMME]-[YEAR]-[SERIAL])',
+                'Continuous microtext security watermark & 300 DPI print-ready PDF',
+                'Live Revoked / Expired / Valid status lookup for employers & schools'
+              ].map(line => (
+                <li key={line} className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#F5D77B] shrink-0 mt-0.5" />
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                to="/verify"
+                className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-emerald-600/20"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Verify a Certificate</span>
+              </Link>
+              <Link
+                to="/events/ai-for-educators"
+                className="px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/15 text-xs font-bold flex items-center gap-2"
+              >
+                <Award className="w-4 h-4 text-[#F5D77B]" />
+                <span>AI for Educators</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="p-2.5 sm:p-3.5 rounded-3xl bg-[#06143F] border-2 border-[#D9A52B]/50 shadow-2xl shadow-blue-950/60">
+              <YaraVectorCertificateRenderer
+                design={showcaseCertificate}
+                certificateNumber="YARA-AI-EDU-2026-0001"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          4. STRATEGIC PARTNERSHIP & EXHIBITION CTA BANNER
+         ========================================================================= */}
+      <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-3xl bg-gradient-to-r from-[#06143F] via-[#073B91] to-[#06143F] border border-[#D9A52B]/40 p-8 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-2xl">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-[#F5D77B]">
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Corporate, Telco &amp; Institutional Partnerships</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Scaling Robotics &amp; AI Education Across Zimbabwe
+            </h2>
+            <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
+              Meeting us at the Econet E-Novation Expo? Explore our live exhibition deck or connect with our executive team to sponsor school robotics kits, provincial hubs, or zero-rated rural STEM learning.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to="/expo"
+              className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
+            >
+              <Presentation className="w-4 h-4" />
+              <span>View Expo Deck</span>
+            </Link>
+            <Link
+              to="/partners"
+              className="px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs uppercase tracking-wider flex items-center gap-2"
+            >
+              <span>Partner With Us</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          5. OFFICIAL DISPATCHES (Only if published)
          ========================================================================= */}
       {recentPosts && recentPosts.length > 0 && (
-        <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="flex items-center justify-between border-b border-slate-900 pb-4">
+        <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <h2 className="text-xs font-black tracking-widest uppercase text-slate-400">Official Dispatches</h2>
-            <Link to="/posts" className="text-xs font-bold text-blue-400 hover:text-white flex items-center gap-1 transition-colors">
+            <Link to="/posts" className="text-xs font-bold text-cyan-300 hover:text-white flex items-center gap-1 transition-colors">
               <span>All News</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -258,21 +396,21 @@ export default function Home() {
               <Link 
                 key={post.id} 
                 to="/posts"
-                className="group p-6 rounded-2xl bg-slate-900/40 border border-slate-900 hover:border-slate-800 transition space-y-3 flex flex-col justify-between"
+                className="group p-6 rounded-2xl bg-[#06143F]/50 border border-white/10 hover:border-white/20 transition space-y-3 flex flex-col justify-between"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="font-bold text-amber-400/90">{post.category || 'Announcement'}</span>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="font-bold text-[#F5D77B]">{post.category || 'Announcement'}</span>
                     <span>{new Date(post.created_at).toLocaleDateString()}</span>
                   </div>
-                  <h3 className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors line-clamp-2">
+                  <h3 className="text-sm font-bold text-white group-hover:text-cyan-300 transition-colors line-clamp-2">
                     {post.title}
                   </h3>
                   <p className="text-xs text-slate-400 line-clamp-2 font-light">
                     {post.content}
                   </p>
                 </div>
-                <div className="pt-3 border-t border-slate-800/60 flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[11px] font-semibold text-slate-400">
                   <div className="group-hover:text-white flex items-center gap-1 transition-colors">
                     <span>Read update</span>
                     <ChevronRight className="w-3 h-3" />
@@ -283,7 +421,7 @@ export default function Home() {
                     className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       likedPostIds.includes(post.id)
                         ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-800'
+                        : 'bg-white/5 text-slate-300 hover:text-white hover:bg-white/10'
                     }`}
                     title={likedPostIds.includes(post.id) ? 'Unlike post' : 'Like post'}
                   >
@@ -299,7 +437,6 @@ export default function Home() {
 
       {/* Dynamic Sections from Admin if configured */}
       <DynamicSectionRenderer page="home" />
-
     </div>
   );
 }

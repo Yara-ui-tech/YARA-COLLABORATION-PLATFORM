@@ -12,9 +12,9 @@ export default function PublicFooter() {
           <div className="md:col-span-7 space-y-4">
             <Link to="/" className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shadow-md border border-slate-800 overflow-hidden">
-                <img 
-                  src={ASSETS.LOGO} 
-                  alt="Young Africans Robotics Association" 
+                <img
+                  src={ASSETS.LOGO}
+                  alt="Young Africans Robotics Association"
                   className="w-full h-full object-contain"
                   referrerPolicy="no-referrer"
                 />
@@ -82,7 +82,17 @@ export default function PublicFooter() {
         {/* Bottom Bar */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
           <span>© {new Date().getFullYear()} Young Africans Robotics Association (YARA). All rights reserved.</span>
-          <span className="text-slate-400 font-medium">Innovate Local, Build Global</span>
+          <div className="flex items-center gap-3">
+            <a href="https://www.yaria.tech" className="text-[#F5D77B] hover:underline font-bold">
+              www.yaria.tech
+            </a>
+            <span>•</span>
+            <Link to="/expo" className="text-cyan-300 hover:underline font-semibold">
+              Expo Showcase
+            </Link>
+            <span>•</span>
+            <span className="text-slate-400 font-medium">Innovate. Educate. Empower.</span>
+          </div>
         </div>
       </div>
     </footer>

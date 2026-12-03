@@ -2391,8 +2391,8 @@ function UserRow({ user, onUpdate, onToggleHalt, onUpdateSubscription, onUpdateR
                 const resolvedGender = (user as any).gender || (user as any).social_links?.gender || (user as any).accessibility_preferences?.gender || 'boy';
                 return (
                   <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-0.5 border ${resolvedGender === 'girl'
-                      ? 'bg-pink-50 text-pink-700 border-pink-200'
-                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                    ? 'bg-pink-50 text-pink-700 border-pink-200'
+                    : 'bg-blue-50 text-blue-700 border-blue-200'
                     }`}>
                     <span>{resolvedGender === 'girl' ? '👧 Girl' : '👦 Boy'}</span>
                   </span>

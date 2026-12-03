@@ -57,7 +57,7 @@ Amount Paid: $${receipt.total_amount.toFixed(2)} USD
 Status: ${receipt.payment_status === 'verified' ? 'VERIFIED & APPROVED' : 'SUBMITTED'}
 Issued Date: ${receipt.issue_date}
 Authorized by: ${receipt.approved_by_name || 'YARA Executive Administration'}
-Verify at: https://yara.org/events/ai-for-educators-bootcamp`;
+Verify at: https://www.yaria.tech/events/ai-for-educators-bootcamp`;
 
     navigator.clipboard.writeText(text);
     setCopied(true);
