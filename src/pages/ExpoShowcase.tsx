@@ -33,6 +33,7 @@ import { useQrCode } from '../utils/qrCodeHelper';
 import { YaraVectorCertificateRenderer } from '../components/certificates/YaraVectorCertificateRenderer';
 import { createDefaultYaraDesign } from '../services/yaraCertificateStudioService';
 import { YARA_OFFICIAL_BASE_URL, YARA_OFFICIAL_DOMAIN } from '../types/certificateDesigner';
+import { HeyYaraVoiceAssistant } from '../components/expo/HeyYaraVoiceAssistant';
 
 const TOTAL_SLIDES = 5;
 
@@ -85,9 +86,13 @@ export default function ExpoShowcase() {
     []
   );
 
-  // Keyboard navigation (Arrows + F for fullscreen)
+  // Keyboard navigation (Arrows + F for fullscreen, ignored while typing in voice input)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) {
+        return;
+      }
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         setSlide(s => (s + 1) % TOTAL_SLIDES);
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
@@ -698,6 +703,16 @@ export default function ExpoShowcase() {
           </AnimatePresence>
         </div>
       </main>
+
+      {/* ================= LIVE "HEY YARA" HANDS-FREE VOICE ASSISTANT ================= */}
+      <HeyYaraVoiceAssistant
+        onNavigateSlide={(idx) => {
+          setAutoPlay(false);
+          setSlide(idx);
+        }}
+        onNextSlide={() => setSlide(s => (s + 1) % TOTAL_SLIDES)}
+        onPrevSlide={() => setSlide(s => (s - 1 + TOTAL_SLIDES) % TOTAL_SLIDES)}
+      />
 
       {/* ================= BOTTOM NAVIGATION BAR ================= */}
       <footer className="relative z-20 px-4 sm:px-8 py-3 border-t border-white/10 bg-[#06143F]/85 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
