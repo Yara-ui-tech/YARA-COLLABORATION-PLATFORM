@@ -29,12 +29,11 @@ const navItems: NavItem[] = [
   { path: '/learn', icon: Brain, label: 'Academy (LMS)' },
   { path: '/talent-passport', icon: Sparkles, label: 'Talent Passport & AI', badge: 'CAIMEX' },
   { path: '/digital-hub', icon: Monitor, label: 'School Digital Hub' },
-  { path: '/inclusion-fund', icon: HeartHandshake, label: 'Inclusion Fund' },
   { path: '/mentor-dashboard', icon: Award, label: 'Mentor Portal', badge: 'Mentor', mentorOnly: true },
   { path: '/mentorship', icon: Users, label: 'Mentorship' },
   { path: '/competitions', icon: Trophy, label: 'Competitions' },
   { path: '/profile', icon: User, label: 'My Profile' },
-  { path: '/admin', icon: ShieldCheck, label: 'Admin Portal', badge: 'Admin', adminOnly: true },
+  { path: '/admin', icon: ShieldCheck, label: 'Command Console', badge: 'Admin', adminOnly: true },
 ];
 
 export default function Layout() {
@@ -52,11 +51,20 @@ export default function Layout() {
   };
 
   const userEmail = (user?.email || profile?.email || '').toLowerCase().trim();
-  const isAdmin =
-    profile?.role === 'admin' ||
+  const normalizedRole = String(profile?.role || user?.user_metadata?.role || '').toLowerCase().trim();
+  const isMasterAdmin =
+    normalizedRole === 'admin' ||
     userEmail === 'manongwasimbarashe394@gmail.com' ||
     userEmail === 'goyaracorp@gmail.com';
-  const isMentor = profile?.role === 'mentor' || isAdmin;
+  const isRegionalCoordinator = [
+    'regional_coordinator',
+    'provincial_coordinator',
+    'district_coordinator',
+    'school_patron',
+    'coordinator'
+  ].includes(normalizedRole);
+  const isAdmin = isMasterAdmin || isRegionalCoordinator;
+  const isMentor = normalizedRole === 'mentor' || isAdmin;
 
   const visibleNavItems = navItems.filter(
     item => (!item.adminOnly || isAdmin) && (!item.mentorOnly || isMentor)

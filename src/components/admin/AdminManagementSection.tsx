@@ -31,11 +31,15 @@ export default function AdminManagementSection({ users, onRefresh }: Props) {
   const [emailInput, setEmailInput] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [roleTitleInput, setRoleTitleInput] = useState('Executive Platform Administrator');
+  const [selectedGovRole, setSelectedGovRole] = useState<
+    'admin' | 'provincial_coordinator' | 'district_coordinator' | 'school_patron' | 'regional_coordinator'
+  >('regional_coordinator');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const adminUsers = users.filter(u => u.role === 'admin');
-  const nonAdminUsers = users.filter(u => u.role !== 'admin');
+  const GOVERNANCE_ROLES = ['admin', 'regional_coordinator', 'provincial_coordinator', 'district_coordinator', 'school_patron', 'coordinator'];
+  const adminUsers = users.filter(u => GOVERNANCE_ROLES.includes(String(u.role || '').toLowerCase()));
+  const nonAdminUsers = users.filter(u => !GOVERNANCE_ROLES.includes(String(u.role || '').toLowerCase()));
 
   const handlePromoteToAdmin = async (targetUserId: string, targetName: string) => {
     if (!window.confirm(`Are you sure you want to promote ${targetName} to System Administrator?`)) return;
@@ -108,30 +112,30 @@ export default function AdminManagementSection({ users, onRefresh }: Props) {
         const { error } = await supabase
           .from('profiles')
           .update({ 
-            role: 'admin',
-            headline: roleTitleInput || 'System Administrator'
+            role: selectedGovRole,
+            headline: roleTitleInput || (selectedGovRole === 'admin' ? 'Master Administrator' : 'Regional Coordinator')
           })
           .eq('id', existingUser.id);
 
         if (error) throw error;
-        setMessage({ type: 'success', text: `Elevated existing user ${existingUser.display_name || emailInput} to Administrator.` });
+        setMessage({ type: 'success', text: `Assigned ${selectedGovRole.replace(/_/g, ' ')} access to ${existingUser.display_name || emailInput}.` });
       } else {
-        // Create new designated admin record
-        const newId = `admin_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        // Create new designated governance record
+        const newId = `gov_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
         const { error } = await supabase
           .from('profiles')
           .insert({
             id: newId,
             email: emailInput.trim().toLowerCase(),
             display_name: nameInput.trim() || emailInput.split('@')[0],
-            role: 'admin',
-            headline: roleTitleInput || 'Executive Administrator',
+            role: selectedGovRole,
+            headline: roleTitleInput || (selectedGovRole === 'admin' ? 'Master Administrator' : 'Regional Coordinator'),
             is_verified: true,
             status: 'approved'
           });
 
         if (error) throw error;
-        setMessage({ type: 'success', text: `Created new Administrator profile for ${emailInput}.` });
+        setMessage({ type: 'success', text: `Created ${selectedGovRole.replace(/_/g, ' ')} profile for ${emailInput}.` });
       }
 
       setIsAddingAdmin(false);
@@ -207,8 +211,13 @@ export default function AdminManagementSection({ users, onRefresh }: Props) {
                   <p className="text-[11px] font-mono text-slate-500">{admin.email || 'No email'}</p>
                 </div>
               </div>
-              <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-xl text-[10px] font-black uppercase tracking-wider">
-                Admin
+              <span className={cn(
+                "px-2.5 py-1 border rounded-xl text-[10px] font-black uppercase tracking-wider",
+                admin.role === 'admin'
+                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                  : "bg-cyan-50 text-cyan-800 border-cyan-200"
+              )}>
+                {admin.role === 'admin' ? 'Master Admin' : String(admin.role || 'Coordinator').replace(/_/g, ' ')}
               </span>
             </div>
 
@@ -276,6 +285,21 @@ export default function AdminManagementSection({ users, onRefresh }: Props) {
                     placeholder="e.g. Dr. Nyasha Mutasa"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-600"
                   />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-slate-700 uppercase">Governance Role *</label>
+                  <select
+                    value={selectedGovRole}
+                    onChange={e => setSelectedGovRole(e.target.value as any)}
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-900 focus:outline-none focus:border-indigo-600"
+                  >
+                    <option value="regional_coordinator">Regional Coordinator (Console Access)</option>
+                    <option value="provincial_coordinator">Provincial Coordinator (Console Access)</option>
+                    <option value="district_coordinator">District Coordinator (Console Access)</option>
+                    <option value="school_patron">School Patron (Hub &amp; Lab Console)</option>
+                    <option value="admin">Master Admin (Full National Control)</option>
+                  </select>
                 </div>
 
                 <div className="space-y-1">

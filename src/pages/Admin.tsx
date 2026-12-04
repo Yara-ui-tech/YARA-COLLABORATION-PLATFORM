@@ -34,7 +34,12 @@ import EducationalResourcesAdminTab from '../components/admin/EducationalResourc
 import EquityInclusionAdminTab from '../components/admin/EquityInclusionAdminTab';
 import ShopManagerAdminTab from '../components/admin/ShopManagerAdminTab';
 import YaraCertificateStudioHub from '../components/admin/YaraCertificateStudioHub';
-import { Sliders, Heart, Upload, HeartHandshake, Layers } from 'lucide-react';
+import RegionalCoordinatorPortal from './RegionalCoordinatorPortal';
+import SchoolDigitalHubPortal from './SchoolDigitalHubPortal';
+import DigitalInclusionFundPage from './DigitalInclusionFundPage';
+import OrganisationPortal from './OrganisationPortal';
+import YariaDemoJourneyPage from './YariaDemoJourneyPage';
+import { Sliders, Heart, Upload, HeartHandshake, Layers, Monitor, Briefcase, Play } from 'lucide-react';
 
 interface UserProfile {
   id: string;
@@ -103,14 +108,30 @@ export default function Admin() {
   const { profile, user: authUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const isAdmin = profile?.role === 'admin' ||
+  const normalizedRole = String(profile?.role || authUser?.user_metadata?.role || '').toLowerCase().trim();
+  const isMasterAdmin =
+    normalizedRole === 'admin' ||
     profile?.email === 'manongwasimbarashe394@gmail.com' ||
     profile?.email === 'goyaracorp@gmail.com' ||
     authUser?.email === 'manongwasimbarashe394@gmail.com' ||
-    authUser?.email === 'goyaracorp@gmail.com' ||
-    authUser?.user_metadata?.role === 'admin';
+    authUser?.email === 'goyaracorp@gmail.com';
+
+  const isRegionalCoordinator = [
+    'regional_coordinator',
+    'provincial_coordinator',
+    'district_coordinator',
+    'school_patron',
+    'coordinator'
+  ].includes(normalizedRole);
+
+  const isAdmin = isMasterAdmin || isRegionalCoordinator;
+  const [consoleViewMode, setConsoleViewMode] = useState<'master' | 'regional'>(() =>
+    isMasterAdmin ? 'master' : 'regional'
+  );
+  const effectiveMasterMode = isMasterAdmin && consoleViewMode === 'master';
 
   const getHubForTab = (tab: string): AdminHub => {
+    if (['ecosystem_regional', 'ecosystem_hubs', 'ecosystem_fund', 'ecosystem_orgs', 'ecosystem_demo'].includes(tab)) return 'ecosystem';
     if (['site_content', 'shop_manager', 'org_posts', 'impact_gallery', 'feedbacks_testimonials'].includes(tab)) return 'webpage';
     if (['certificates_studio', 'learning_academy', 'resources_media', 'yara_kids', 'brainstorming', 'curriculum', 'lms_evaluations'].includes(tab)) return 'lms';
     if (['competitions', 'competition_teams', 'events', 'virtual_comp', 'yara_competition'].includes(tab)) return 'competitions';
@@ -118,7 +139,7 @@ export default function Admin() {
     return 'platform';
   };
 
-  const initialTab = searchParams.get('tab') || 'site_content';
+  const initialTab = searchParams.get('tab') || (isMasterAdmin ? 'ecosystem_regional' : 'ecosystem_regional');
   const [activeHub, setActiveHub] = useState<AdminHub>(() => getHubForTab(initialTab));
   const [activeTab, setActiveTab] = useState<string>(initialTab);
 
@@ -132,7 +153,11 @@ export default function Admin() {
 
   const handleSelectHub = (hubId: AdminHub) => {
     setActiveHub(hubId);
-    const defaultSub = HUBS.find(h => h.id === hubId)?.defaultSub || 'site_content';
+    const visibleSubs = getVisibleSubTabs(hubId);
+    const defaultSub =
+      visibleSubs.find(s => s.id === HUBS.find(h => h.id === hubId)?.defaultSub)?.id ||
+      visibleSubs[0]?.id ||
+      'ecosystem_regional';
     setActiveTab(defaultSub);
     setSearchParams({ tab: defaultSub }, { replace: true });
   };
@@ -1249,13 +1274,14 @@ export default function Admin() {
     u.member_id?.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  type AdminHub = 'webpage' | 'lms' | 'competitions' | 'members' | 'platform';
+  type AdminHub = 'ecosystem' | 'members' | 'lms' | 'competitions' | 'webpage' | 'platform';
 
   interface SubTabItem {
     id: string;
     label: string;
     icon: any;
     badge?: string;
+    masterOnly?: boolean;
   }
 
   const HUBS: Array<{
@@ -1266,64 +1292,85 @@ export default function Admin() {
     color: string;
     defaultSub: string;
     badge?: string;
+    masterOnly?: boolean;
   }> = [
       {
-        id: 'webpage',
-        label: 'Webpage & Content Studio',
-        tagline: 'Homepage sections, shop pricing & news',
+        id: 'ecosystem',
+        label: 'YARIA Ecosystem & Inclusion',
+        tagline: 'Regional portals, school hubs, fund & partners',
         icon: Globe,
-        color: 'from-blue-600 to-cyan-600',
-        defaultSub: 'site_content',
-        badge: 'Web Studio'
-      },
-      {
-        id: 'lms',
-        label: 'Robotics Academy & LMS',
-        tagline: 'Courses, modules, tiers & certificates',
-        icon: BookOpen,
-        color: 'from-emerald-600 to-teal-600',
-        defaultSub: 'learning_academy',
-        badge: 'LMS'
-      },
-      {
-        id: 'competitions',
-        label: 'Competitions & Arena',
-        tagline: 'Championships, teams (2B+2G) & arena',
-        icon: Trophy,
-        color: 'from-amber-500 to-amber-600',
-        defaultSub: 'competitions'
+        color: 'from-cyan-500 to-blue-600',
+        defaultSub: 'ecosystem_regional',
+        badge: 'Command'
       },
       {
         id: 'members',
-        label: 'Members & Chapters',
-        tagline: 'Directory, registrations & chapters',
+        label: 'Members, IDs & Chapters',
+        tagline: 'Directory, CR80 ID cards & chapters',
         icon: Users,
-        color: 'from-purple-600 to-indigo-600',
+        color: 'from-indigo-600 to-purple-600',
         defaultSub: 'members',
-        badge: 'Directory'
+        badge: 'Identity'
+      },
+      {
+        id: 'lms',
+        label: 'Academy & Credentials',
+        tagline: 'Courses, modules, kids & certificates',
+        icon: BookOpen,
+        color: 'from-emerald-600 to-teal-600',
+        defaultSub: 'learning_academy',
+        badge: 'Academy'
+      },
+      {
+        id: 'competitions',
+        label: 'Competitions & Events',
+        tagline: 'Championships, teams (2B+2G) & events',
+        icon: Trophy,
+        color: 'from-amber-500 to-orange-500',
+        defaultSub: 'competitions'
+      },
+      {
+        id: 'webpage',
+        label: 'Webpage & Storefront',
+        tagline: 'Homepage CMS, hardware shop & news',
+        icon: Layers,
+        color: 'from-blue-600 to-indigo-600',
+        defaultSub: 'site_content',
+        badge: 'Master',
+        masterOnly: true
       },
       {
         id: 'platform',
-        label: 'Operations & Settings',
+        label: 'Finance & Platform Ops',
         tagline: 'Finance ledger, CSV import & settings',
         icon: Sliders,
         color: 'from-slate-700 to-slate-900',
-        defaultSub: 'finance'
+        defaultSub: 'finance',
+        badge: 'Master',
+        masterOnly: true
       }
     ];
 
   const HUB_SUBTABS: Record<AdminHub, SubTabItem[]> = {
-    webpage: [
-      { id: 'site_content', label: 'Dynamic Webpage Banners & CMS', icon: Layers, badge: 'Homepage' },
-      { id: 'shop_manager', label: 'Hardware Shop & Pricing', icon: ShoppingBag, badge: 'Store' },
-      { id: 'org_posts', label: 'News & Official Dispatches', icon: Send, badge: 'Press' },
-      { id: 'impact_gallery', label: 'Media & Photo Galleries', icon: Award },
-      { id: 'feedbacks_testimonials', label: 'Platform Feedback & Reviews', icon: Heart, badge: 'Live' },
+    ecosystem: [
+      { id: 'ecosystem_regional', label: 'Regional Coordination & Tasks', icon: MapPin, badge: 'Hierarchy' },
+      { id: 'ecosystem_hubs', label: 'School Digital Hubs & Patrons', icon: Monitor, badge: 'Offline Labs' },
+      { id: 'ecosystem_fund', label: 'Digital Inclusion Fund & EcoCash', icon: HeartHandshake, badge: 'Cross-Subsidy' },
+      { id: 'ecosystem_orgs', label: 'Organisations & Opportunities', icon: Briefcase, badge: 'Partners' },
+      { id: 'ecosystem_demo', label: '8-Stage Ecosystem Demo', icon: Play, badge: 'Sandbox' },
+    ],
+    members: [
+      { id: 'members', label: 'Member Directory & IDs', icon: Users },
+      { id: 'id_card_designer', label: 'ID Card Designer & Cards', icon: CreditCard, badge: 'CR80 Studio', masterOnly: true },
+      { id: 'chapters', label: 'Chapters & School Clubs', icon: Building2 },
+      { id: 'equity_inclusion', label: 'Equity & Free Access', icon: HeartHandshake },
+      { id: 'event_registrations', label: 'Bootcamp Registrations', icon: ShieldCheck, masterOnly: true },
+      { id: 'admin_management', label: 'Admins & Coordinators', icon: UserPlus, badge: 'RBAC', masterOnly: true },
     ],
     lms: [
-      { id: 'certificates_studio', label: 'Certificates Designer & Unlock Hub', icon: Award, badge: 'Studio' },
       { id: 'learning_academy', label: 'Academy Courses & Tiers', icon: BookOpen, badge: 'Tiers 1–4' },
-      { id: 'resources_media', label: 'Technical Datasheets & Schematics', icon: Upload, badge: 'Uploads' },
+      { id: 'certificates_studio', label: 'Certificates Designer & Studio', icon: Award, badge: 'Studio', masterOnly: true },
+      { id: 'resources_media', label: 'Datasheets & Schematics', icon: Upload },
       { id: 'yara_kids', label: 'YARA Kids STEM (Ages 3–8)', icon: Star },
       { id: 'brainstorming', label: 'Critical Thinking Quizzes', icon: Brain },
     ],
@@ -1333,25 +1380,28 @@ export default function Admin() {
       { id: 'events', label: 'Events Schedule', icon: Calendar },
       { id: 'virtual_comp', label: 'Virtual Arena', icon: Zap },
     ],
-    members: [
-      { id: 'members', label: 'Member Directory & IDs', icon: Users },
-      { id: 'id_card_designer', label: 'ID Card Designer & Cards', icon: CreditCard, badge: 'CR80 Studio' },
-      { id: 'event_registrations', label: 'Bootcamp Registrations', icon: ShieldCheck, badge: '$10 Verified' },
-      { id: 'chapters', label: 'Chapters & Clubs', icon: Building2 },
-      { id: 'admin_management', label: 'Admins & Permissions', icon: UserPlus, badge: 'Council' },
-      { id: 'equity_inclusion', label: 'Equity & Free Access', icon: HeartHandshake, badge: 'Leave No One Behind' },
+    webpage: [
+      { id: 'site_content', label: 'Dynamic Webpage CMS', icon: Layers, masterOnly: true },
+      { id: 'shop_manager', label: 'Hardware Shop & Pricing', icon: ShoppingBag, masterOnly: true },
+      { id: 'org_posts', label: 'News & Official Dispatches', icon: Send, masterOnly: true },
+      { id: 'impact_gallery', label: 'Media & Photo Galleries', icon: Award, masterOnly: true },
+      { id: 'feedbacks_testimonials', label: 'Platform Feedback & Reviews', icon: Heart, masterOnly: true },
     ],
     platform: [
-      { id: 'finance', label: 'Finance & Payouts', icon: DollarSign },
-      { id: 'donations_partners', label: 'Payment Gateways & Donations', icon: CreditCard },
-      { id: 'data_uploads', label: 'Bulk Data Ingestion (CSV)', icon: Upload, badge: 'Staging' },
-      { id: 'impact_ledger', label: 'M&E Audit Ledger (CSV)', icon: DollarSign, badge: 'Audited' },
-      { id: 'mentorship', label: 'Mentorship Requests', icon: MessageSquare },
-      { id: 'reviews', label: 'Mentor Reviews & Ratings', icon: Star, badge: 'Live' },
-      { id: 'live', label: 'Live Session Approvals', icon: Video },
-      { id: 'settings', label: 'Platform & Launch Settings', icon: Save },
+      { id: 'finance', label: 'Finance & Payouts', icon: DollarSign, masterOnly: true },
+      { id: 'donations_partners', label: 'Payment Gateways & Donations', icon: CreditCard, masterOnly: true },
+      { id: 'data_uploads', label: 'Bulk Data Ingestion (CSV)', icon: Upload, masterOnly: true },
+      { id: 'impact_ledger', label: 'M&E Audit Ledger (CSV)', icon: DollarSign, masterOnly: true },
+      { id: 'mentorship', label: 'Mentorship Requests', icon: MessageSquare, masterOnly: true },
+      { id: 'reviews', label: 'Mentor Reviews & Ratings', icon: Star, masterOnly: true },
+      { id: 'live', label: 'Live Session Approvals', icon: Video, masterOnly: true },
+      { id: 'settings', label: 'Platform & Launch Settings', icon: Save, masterOnly: true },
     ],
   };
+
+  const visibleHubs = HUBS.filter(h => effectiveMasterMode || !h.masterOnly);
+  const getVisibleSubTabs = (hubId: AdminHub) =>
+    HUB_SUBTABS[hubId].filter(sub => effectiveMasterMode || !sub.masterOnly);
 
   if (!isAdmin) {
     return (
@@ -1361,329 +1411,223 @@ export default function Admin() {
         </div>
         <h2 className="text-3xl font-bold text-slate-900 mb-4">Access Denied</h2>
         <p className="text-slate-500 max-w-md">
-          This section is reserved for YARA Administrators only.
+          This command console is reserved for YARIA Master Administrators and Regional Coordinators.
         </p>
       </div>
     );
   }
 
+  const activeHubMeta = HUBS.find(h => h.id === activeHub) || HUBS[0];
+  const activeSubMeta =
+    HUB_SUBTABS[activeHub].find(s => s.id === activeTab) ||
+    getVisibleSubTabs(activeHub)[0] ||
+    HUB_SUBTABS.ecosystem[0];
+
   return (
-    <div className="space-y-8 pb-12">
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-xs font-bold uppercase tracking-wider">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>YARA Central Command &amp; Webpage Studio</span>
+    <div className="space-y-6 pb-12">
+      {/* ─── SLEEK EXECUTIVE COMMAND HEADER ─── */}
+      <header className="rounded-3xl bg-gradient-to-r from-[#04183B] via-[#0B2C6B] to-[#0F3D8A] text-white p-6 sm:p-7 shadow-xl border border-blue-900/60">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-400/15 border border-cyan-300/30 text-cyan-200 text-[11px] font-black uppercase tracking-wider">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                {effectiveMasterMode ? 'Master Admin Command Center' : 'Regional Coordinator Console'}
+              </span>
+              {profile?.province && (
+                <span className="px-2.5 py-1 rounded-full bg-white/10 text-blue-100 text-[11px] font-bold">
+                  Scope: {profile.province}
+                </span>
+              )}
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+              YARIA Unified Governance &amp; Operations Console
+            </h2>
+            <p className="text-blue-100/80 text-xs sm:text-sm max-w-2xl">
+              Manage regional hubs, digital inclusion funds, members, CR80 ID cards, courses, competitions, and public content from one structured workspace.
+            </p>
           </div>
-          <h2 className="text-3xl font-black text-slate-900 tracking-tight">Admin &amp; Webpage Content Studio</h2>
-          <p className="text-slate-500 text-sm font-medium">
-            Publish webpage banners, update hardware shop prices, build robotics curriculum, manage competitions, and govern registrations.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href="/expo"
-            className="flex items-center space-x-2 bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition cursor-pointer shadow-sm"
-            title="Launch live exhibition presentation deck with Hey YARA voice assistant"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Launch Expo Deck</span>
-          </a>
-          <a
-            href="/inclusion-fund"
-            className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
-          >
-            <HeartHandshake className="w-3.5 h-3.5" />
-            <span>Inclusion Fund</span>
-          </a>
-          <a
-            href="/digital-hub"
-            className="flex items-center space-x-1.5 bg-[#04183B] hover:bg-blue-900 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span>Digital Hubs</span>
-          </a>
-          <a
-            href="/regional-portal"
-            className="flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
-          >
-            <MapPin className="w-3.5 h-3.5" />
-            <span>Regional Portals</span>
-          </a>
-          <a
-            href="/ecosystem-demo"
-            className="flex items-center space-x-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-3.5 py-2.5 rounded-xl font-black text-xs transition shadow-sm"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>8-Stage Demo</span>
-          </a>
-          <button
-            onClick={deletePastData}
-            disabled={loading}
-            className="flex items-center space-x-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer border border-slate-200"
-            title="Remove expired events and competitions"
-          >
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>Clean Expired</span>
-          </button>
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center space-x-2 bg-white hover:bg-slate-50 text-slate-800 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer border border-slate-200 shadow-xs"
-            title="View public live website in new tab"
-          >
-            <ExternalLink className="w-3.5 h-3.5 text-indigo-600" />
-            <span>View Public Site</span>
-          </a>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {isMasterAdmin && (
+              <div className="inline-flex items-center p-1 rounded-xl bg-slate-950/40 border border-white/15">
+                <button
+                  type="button"
+                  onClick={() => setConsoleViewMode('master')}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer",
+                    consoleViewMode === 'master'
+                      ? "bg-white text-[#04183B] shadow-sm"
+                      : "text-blue-200 hover:text-white"
+                  )}
+                >
+                  Master Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConsoleViewMode('regional');
+                    if (HUBS.find(h => h.id === activeHub)?.masterOnly) {
+                      setActiveHub('ecosystem');
+                      setActiveTab('ecosystem_regional');
+                    }
+                  }}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer",
+                    consoleViewMode === 'regional'
+                      ? "bg-cyan-400 text-slate-950 shadow-sm"
+                      : "text-blue-200 hover:text-white"
+                  )}
+                >
+                  Regional View
+                </button>
+              </div>
+            )}
+
+            {effectiveMasterMode && (
+              <a
+                href="/expo"
+                className="flex items-center space-x-2 bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition shadow-sm"
+                title="Launch live exhibition presentation deck with Hey YARA voice assistant"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>Expo Deck</span>
+              </a>
+            )}
+
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center space-x-1.5 bg-white/10 hover:bg-white/20 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition border border-white/15"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Public Site</span>
+            </a>
+          </div>
         </div>
       </header>
 
-      {/* ─── QUICK WEBPAGE CREATORS & ACTIONS ─── */}
-      <div className="bg-slate-900 rounded-3xl p-6 text-white border border-slate-800 shadow-lg space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" />
-            <h3 className="text-xs font-black uppercase tracking-widest text-slate-300">
-              Webpage &amp; Content Quick Creators — Click to Add Instantly:
-            </h3>
+      {/* ─── UNIFIED TWO-COLUMN WORKSPACE SHELL ─── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT COMMAND RAIL */}
+        <aside className="lg:col-span-3 lg:sticky lg:top-4 bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="px-4 py-3.5 bg-slate-950 text-white flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-widest text-slate-300">
+              Workspaces ({visibleHubs.length})
+            </span>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">
+              {effectiveMasterMode ? 'Full Control' : 'Regional Scope'}
+            </span>
           </div>
-          <span className="text-[11px] text-slate-400 font-medium">1-Click studio access</span>
-        </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {/* Action 1: Webpage CMS Banner */}
-          <button
-            onClick={() => {
-              setActiveHub('webpage');
-              setActiveTab('site_content');
-              setSearchParams({ tab: 'site_content' });
-            }}
-            className={cn(
-              "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'site_content'
-                ? "bg-blue-600 text-white border-blue-500 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-blue-400"
-            )}
-          >
-            <div className="w-8 h-8 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Layers className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-black block text-white leading-tight">+ Webpage Banner</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Homepage CMS &amp; Hero</span>
-            </div>
-          </button>
-
-          {/* Action 2: Shop Product & Price */}
-          <button
-            onClick={() => {
-              setActiveHub('webpage');
-              setActiveTab('shop_manager');
-              setSearchParams({ tab: 'shop_manager' });
-            }}
-            className={cn(
-              "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'shop_manager'
-                ? "bg-emerald-600 text-white border-emerald-500 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-emerald-400"
-            )}
-          >
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <ShoppingBag className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-black block text-white leading-tight">+ Hardware &amp; Price</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Store kit / sensor</span>
-            </div>
-          </button>
-
-          {/* Action 3: Press / News Dispatch */}
-          <button
-            onClick={() => {
-              setActiveHub('webpage');
-              setActiveTab('org_posts');
-              setSearchParams({ tab: 'org_posts' });
-            }}
-            className={cn(
-              "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'org_posts'
-                ? "bg-amber-600 text-white border-amber-500 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-amber-400"
-            )}
-          >
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Send className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-black block text-white leading-tight">+ News / Dispatch</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Announcements &amp; press</span>
-            </div>
-          </button>
-
-          {/* Action 4: Course & LMS Module */}
-          <button
-            onClick={() => {
-              setActiveHub('lms');
-              setActiveTab('learning_academy');
-              setSearchParams({ tab: 'learning_academy' });
-            }}
-            className={cn(
-              "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'learning_academy'
-                ? "bg-purple-600 text-white border-purple-500 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-purple-400"
-            )}
-          >
-            <div className="w-8 h-8 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <BookOpen className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-black block text-white leading-tight">+ Robotics Course</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Tiers 1–4 curriculum</span>
-            </div>
-          </button>
-
-          {/* Action 5: Competition & Arena */}
-          <button
-            onClick={() => {
-              setActiveHub('competitions');
-              setActiveTab('competitions');
-              setSearchParams({ tab: 'competitions' });
-            }}
-            className={cn(
-              "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'competitions'
-                ? "bg-amber-500 text-slate-950 font-black border-amber-400 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-amber-400"
-            )}
-          >
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Trophy className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-black block text-white leading-tight">+ Competition</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Championship &amp; rules</span>
-            </div>
-          </button>
-
-          {/* Action 6: Certificates Designer & Unlock Hub */}
-          <button
-            onClick={() => {
-              setActiveHub('lms');
-              setActiveTab('certificates_studio');
-              setSearchParams({ tab: 'certificates_studio' });
-            }}
-            className={cn(
-              "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-3 group cursor-pointer",
-              activeTab === 'certificates_studio'
-                ? "bg-amber-500 text-slate-950 font-black border-amber-400 shadow-md"
-                : "bg-slate-800/80 hover:bg-slate-800 text-slate-200 border-slate-700/80 hover:border-amber-400"
-            )}
-          >
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Award className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-xs font-black block text-white leading-tight">Certificates Studio</span>
-              <span className="text-[10px] text-slate-400 block line-clamp-1 mt-0.5">Design, unlock &amp; bulk ZIP</span>
-            </div>
-          </button>
-        </div>
-      </div>
-
-      {/* 1. 5 Core Admin Hubs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        {HUBS.map(hub => {
-          const HubIcon = hub.icon;
-          const isSelected = activeHub === hub.id;
-          return (
-            <button
-              key={hub.id}
-              onClick={() => handleSelectHub(hub.id)}
-              className={cn(
-                "group relative text-left p-4 rounded-3xl transition-all duration-200 border flex flex-col justify-between cursor-pointer",
-                isSelected
-                  ? "bg-slate-900 text-white border-slate-900 shadow-lg shadow-slate-900/10 scale-[1.02]"
-                  : "bg-white text-slate-800 border-slate-200 hover:border-slate-300 hover:bg-slate-50/80 shadow-xs"
-              )}
-            >
-              <div className="flex items-center justify-between mb-3">
+          <div className="p-2.5 space-y-1.5 max-h-[75vh] overflow-y-auto">
+            {visibleHubs.map(hub => {
+              const HubIcon = hub.icon;
+              const isSelectedHub = activeHub === hub.id;
+              const subs = getVisibleSubTabs(hub.id);
+              return (
                 <div
+                  key={hub.id}
                   className={cn(
-                    "w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105",
-                    isSelected
-                      ? "bg-gradient-to-tr " + hub.color + " text-white shadow-md"
-                      : "bg-slate-100 text-slate-600"
+                    "rounded-2xl border transition-all",
+                    isSelectedHub
+                      ? "bg-slate-50 border-indigo-200 shadow-xs"
+                      : "bg-white border-transparent hover:bg-slate-50"
                   )}
                 >
-                  <HubIcon className="w-5 h-5" />
-                </div>
-                {hub.badge && (
-                  <span
-                    className={cn(
-                      "px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider",
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : "bg-indigo-50 text-indigo-600"
-                    )}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectHub(hub.id)}
+                    className="w-full p-3 flex items-center gap-3 text-left cursor-pointer"
                   >
-                    {hub.badge}
-                  </span>
-                )}
-              </div>
-              <div>
-                <h3 className={cn("font-black text-sm tracking-tight", isSelected ? "text-white" : "text-slate-900")}>
-                  {hub.label}
-                </h3>
-                <p className={cn("text-[11px] font-medium line-clamp-1 mt-0.5", isSelected ? "text-slate-300" : "text-slate-500")}>
-                  {hub.tagline}
-                </p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
+                    <div
+                      className={cn(
+                        "w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition",
+                        isSelectedHub
+                          ? `bg-gradient-to-tr ${hub.color} text-white shadow-sm`
+                          : "bg-slate-100 text-slate-600"
+                      )}
+                    >
+                      <HubIcon className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className={cn("text-xs font-black truncate", isSelectedHub ? "text-slate-950" : "text-slate-700")}>
+                        {hub.label}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">{hub.tagline}</div>
+                    </div>
+                  </button>
 
-      {/* 2. Contextual Sub-Tab Pill Bar */}
-      <div className="flex flex-wrap items-center gap-2 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
-        <span className="text-[11px] font-black uppercase tracking-widest text-slate-400 px-2 hidden sm:inline">
-          {HUBS.find(h => h.id === activeHub)?.label}:
-        </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {HUB_SUBTABS[activeHub].map(sub => {
-            const SubIcon = sub.icon;
-            const isCurrent = activeTab === sub.id ||
-              (sub.id === 'learning_academy' && (activeTab === 'lms_evaluations' || activeTab === 'curriculum')) ||
-              (sub.id === 'competitions' && activeTab === 'yara_competition');
-            return (
+                  {isSelectedHub && (
+                    <div className="px-2 pb-2.5 space-y-1 border-t border-slate-200/70 pt-2">
+                      {subs.map(sub => {
+                        const SubIcon = sub.icon;
+                        const isCurrent =
+                          activeTab === sub.id ||
+                          (sub.id === 'learning_academy' && (activeTab === 'lms_evaluations' || activeTab === 'curriculum')) ||
+                          (sub.id === 'competitions' && activeTab === 'yara_competition');
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() => handleSelectSubTab(sub.id)}
+                            className={cn(
+                              "w-full px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition cursor-pointer",
+                              isCurrent
+                                ? "bg-[#04183B] text-white shadow-xs"
+                                : "text-slate-600 hover:bg-white hover:text-slate-950"
+                            )}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <SubIcon className={cn("w-3.5 h-3.5 shrink-0", isCurrent ? "text-cyan-300" : "text-slate-400")} />
+                              <span className="truncate">{sub.label}</span>
+                            </span>
+                            {sub.badge && (
+                              <span
+                                className={cn(
+                                  "px-1.5 py-0.5 rounded text-[9px] font-black uppercase shrink-0",
+                                  isCurrent ? "bg-white/15 text-cyan-200" : "bg-slate-200/70 text-slate-600"
+                                )}
+                              >
+                                {sub.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* RIGHT ACTIVE WORKSPACE PANEL */}
+        <div className="lg:col-span-9 min-w-0 space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-[11px] font-black uppercase tracking-wider text-indigo-600">
+                {activeHubMeta.label}
+              </span>
+              <span className="text-slate-300">/</span>
+              <span className="text-sm font-black text-slate-900 truncate">
+                {activeSubMeta.label}
+              </span>
+            </div>
+            {effectiveMasterMode && (
               <button
-                key={sub.id}
-                onClick={() => handleSelectSubTab(sub.id)}
-                className={cn(
-                  "px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer shadow-xs",
-                  isCurrent
-                    ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/20"
-                    : "bg-slate-50 text-slate-700 hover:text-slate-950 hover:bg-slate-100 border border-slate-200"
-                )}
+                onClick={deletePastData}
+                disabled={loading}
+                className="flex items-center space-x-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer border border-slate-200"
+                title="Remove expired events and competitions"
               >
-                <SubIcon className={cn("w-3.5 h-3.5", isCurrent ? "text-white" : "text-slate-500")} />
-                <span>{sub.label}</span>
-                {sub.badge && (
-                  <span
-                    className={cn(
-                      "px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider",
-                      isCurrent ? "bg-white/25 text-white" : "bg-white text-indigo-700 border border-indigo-100"
-                    )}
-                  >
-                    {sub.badge}
-                  </span>
-                )}
+                <Clock className="w-3.5 h-3.5 text-slate-500" />
+                <span>Clean Expired</span>
               </button>
-            );
-          })}
-        </div>
-      </div>
+            )}
+          </div>
 
       <AnimatePresence>
         {showEventModal && (
@@ -2031,7 +1975,12 @@ export default function Admin() {
         )}
       </AnimatePresence>
 
-      <section className="bg-white rounded-[2.5rem] border border-slate-100 shadow-xl shadow-indigo-50/50 overflow-hidden">
+      <section className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        {activeTab === 'ecosystem_regional' && <RegionalCoordinatorPortal />}
+        {activeTab === 'ecosystem_hubs' && <SchoolDigitalHubPortal />}
+        {activeTab === 'ecosystem_fund' && <DigitalInclusionFundPage />}
+        {activeTab === 'ecosystem_orgs' && <OrganisationPortal />}
+        {activeTab === 'ecosystem_demo' && <YariaDemoJourneyPage />}
         {activeTab === 'yara_kids' && <YaraKidsAdminTab />}
         {activeTab === 'feedbacks_testimonials' && <FeedbacksTestimonialsAdminTab />}
         {activeTab === 'id_card_designer' && <IdCardManagementAdminTab />}
@@ -2595,6 +2544,8 @@ export default function Admin() {
           </div>
         )}
       </section>
+        </div>
+      </div>
     </div>
   );
 }

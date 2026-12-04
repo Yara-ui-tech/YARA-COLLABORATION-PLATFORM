@@ -123,13 +123,16 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
     );
   }
 
-  const isAdmin = profile?.role === 'admin' || 
+  const normalizedRole = String(profile?.role || user?.user_metadata?.role || '').toLowerCase().trim();
+  const isAdminOrRegional =
+    normalizedRole === 'admin' ||
+    ['regional_coordinator', 'provincial_coordinator', 'district_coordinator', 'school_patron', 'coordinator'].includes(normalizedRole) ||
     user?.email === 'manongwasimbarashe394@gmail.com' || 
     user?.email === 'goyaracorp@gmail.com' ||
     profile?.email === 'manongwasimbarashe394@gmail.com' ||
     profile?.email === 'goyaracorp@gmail.com';
 
-  if (!user || !isAdmin) {
+  if (!user || !isAdminOrRegional) {
     return <Navigate to="/learn" replace />;
   }
 
