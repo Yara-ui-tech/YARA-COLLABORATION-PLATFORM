@@ -44,6 +44,12 @@ import YaraLiveHub from './pages/YaraLiveHub';
 import YaraKids from './pages/YaraKids';
 import ExpoShowcase from './pages/ExpoShowcase';
 import EconetEnovateExpo from './pages/EconetEnovateExpo';
+import SchoolDigitalHubPortal from './pages/SchoolDigitalHubPortal';
+import RegionalCoordinatorPortal from './pages/RegionalCoordinatorPortal';
+import DigitalInclusionFundPage from './pages/DigitalInclusionFundPage';
+import OrganisationPortal from './pages/OrganisationPortal';
+import TalentPassportPage from './pages/TalentPassportPage';
+import YariaDemoJourneyPage from './pages/YariaDemoJourneyPage';
 import { PortalProvider } from './context/PortalContext';
 import FriendlyPlatformGuide from './components/FriendlyPlatformGuide';
 
@@ -216,6 +222,18 @@ const AppContent = () => {
             <Route path="/bootcamp" element={<AiForEducatorsBootcamp />} />
 
             {/* Impact & Projects & Community */}
+            <Route path="/digital-hub" element={<SchoolDigitalHubPortal />} />
+            <Route path="/school-hub" element={<SchoolDigitalHubPortal />} />
+            <Route path="/regional-portal" element={<RegionalCoordinatorPortal />} />
+            <Route path="/regional" element={<RegionalCoordinatorPortal />} />
+            <Route path="/inclusion-fund" element={<DigitalInclusionFundPage />} />
+            <Route path="/digital-inclusion" element={<DigitalInclusionFundPage />} />
+            <Route path="/organisations" element={<OrganisationPortal />} />
+            <Route path="/organizations" element={<OrganisationPortal />} />
+            <Route path="/talent-passport" element={<TalentPassportPage />} />
+            <Route path="/caimex" element={<TalentPassportPage />} />
+            <Route path="/ecosystem-demo" element={<YariaDemoJourneyPage />} />
+            <Route path="/yaria-demo" element={<YariaDemoJourneyPage />} />
             <Route path="/impact" element={<Impact />} />
             <Route path="/impact-gallery" element={<ImpactGalleryPage />} />
             <Route path="/impact-galleries" element={<ImpactGalleryPage />} />

@@ -838,7 +838,9 @@ export async function saveIdCardSettings(
     }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return settings;
 }
 
@@ -901,7 +903,9 @@ export async function saveIdCardRoles(
     new_values: { roles: ordered.map(r => ({ key: r.role_key, label: r.label, prefix: r.prefix, active: r.is_active })) }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return ordered;
 }
 
@@ -918,7 +922,7 @@ export async function listIdCardTemplates(): Promise<IdCardTemplateRecord[]> {
       .select('*')
       .order('is_default', { ascending: false })
       .order('updated_at', { ascending: false });
-    if (!error && data) {
+    if (!error && Array.isArray(data)) {
       dbTemplates = data as IdCardTemplateRecord[];
     }
   } catch {}
@@ -1031,7 +1035,9 @@ export async function saveIdCardTemplate(
     new_values: { template_name: record.template_name, version: record.version, is_default: record.is_default }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return record;
 }
 
@@ -1075,7 +1081,9 @@ export async function setDefaultIdCardTemplate(
     action: 'SET_DEFAULT_TEMPLATE',
     new_values: { template_id: templateId, template_name: target?.template_name }
   });
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
 }
 
 export async function deleteIdCardTemplate(
@@ -1176,7 +1184,7 @@ export async function listIssuedIdCards(): Promise<IssuedIdCardRecord[]> {
       .from('issued_id_cards')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data) {
+    if (!error && Array.isArray(data)) {
       dbCards = data as IssuedIdCardRecord[];
     }
   } catch {}
@@ -1322,7 +1330,9 @@ export async function issueIdCardForMember(input: IssueIdCardInput): Promise<Iss
     }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return record;
 }
 
@@ -1371,7 +1381,9 @@ export async function renewIssuedIdCard(
     new_values: { expiry_date: newExpiryDate, card_status: 'ACTIVE' }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return updated;
 }
 
@@ -1495,7 +1507,9 @@ export async function reissueIssuedIdCard(
     }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return updated;
 }
 
@@ -1543,7 +1557,9 @@ export async function updateIssuedIdCardStatus(
     new_values: { card_status: newStatus, reason: updated.revoked_reason }
   });
 
-  window.dispatchEvent(new Event('yara_id_card_updated'));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('yara_id_card_updated'));
+  }
   return updated;
 }
 
@@ -1565,7 +1581,7 @@ export async function verifyMemberIdToken(tokenOrNumber: string): Promise<Member
       .eq('verification_token', query)
       .maybeSingle();
 
-    if (byToken) {
+    if (byToken && (byToken as any).card_number) {
       matched = byToken as any;
     } else {
       // 2. Secondary lookup by public card number (e.g. YARA-M00001)
@@ -1574,7 +1590,7 @@ export async function verifyMemberIdToken(tokenOrNumber: string): Promise<Member
         .select('card_number, member_full_name, member_photo_url, membership_role, issue_date, expiry_date, card_status, show_photo_on_verify, design_snapshot, revoked_reason')
         .ilike('card_number', query)
         .maybeSingle();
-      if (byNum) matched = byNum as any;
+      if (byNum && (byNum as any).card_number) matched = byNum as any;
     }
   } catch {}
 

@@ -3,7 +3,7 @@ import { Outlet, Link, useLocation } from 'react-router-dom';
 import { 
   Home, User, Users, 
   LogOut, Menu, X, 
-  ShieldCheck, Brain, Trophy, Award
+  ShieldCheck, Brain, Trophy, Award, Sparkles, Monitor, HeartHandshake
 } from 'lucide-react';
 import { safeSignOut } from '../lib/supabase';
 import { useAuth } from './AuthContext';
@@ -27,6 +27,9 @@ interface NavItem {
 const navItems: NavItem[] = [
   { path: '/', icon: Home, label: 'Home' },
   { path: '/learn', icon: Brain, label: 'Academy (LMS)' },
+  { path: '/talent-passport', icon: Sparkles, label: 'Talent Passport & AI', badge: 'CAIMEX' },
+  { path: '/digital-hub', icon: Monitor, label: 'School Digital Hub' },
+  { path: '/inclusion-fund', icon: HeartHandshake, label: 'Inclusion Fund' },
   { path: '/mentor-dashboard', icon: Award, label: 'Mentor Portal', badge: 'Mentor', mentorOnly: true },
   { path: '/mentorship', icon: Users, label: 'Mentorship' },
   { path: '/competitions', icon: Trophy, label: 'Competitions' },

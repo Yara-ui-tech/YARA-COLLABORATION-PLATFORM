@@ -8,9 +8,8 @@ export default defineConfig(({ mode }) => {
   return {
     base: '/',
     plugins: [react(), tailwindcss()],
-    define: {
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
-    },
+    // Security: Never inject server API keys (GEMINI_API_KEY, CAIMEX_API_KEY, ECOCASH_API_KEY, etc.) into frontend bundles.
+    // All AI and payment integrations run strictly through server-side endpoints under /api/*.
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

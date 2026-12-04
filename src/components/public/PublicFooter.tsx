@@ -79,6 +79,24 @@ export default function PublicFooter() {
               <Link to="/verify-certificate" className="text-slate-400 hover:text-white transition-colors py-1">
                 Verify Certificate
               </Link>
+              <Link to="/digital-hub" className="text-slate-400 hover:text-white transition-colors py-1">
+                School Digital Hubs
+              </Link>
+              <Link to="/inclusion-fund" className="text-slate-400 hover:text-white transition-colors py-1">
+                Digital Inclusion Fund
+              </Link>
+              <Link to="/regional-portal" className="text-slate-400 hover:text-white transition-colors py-1">
+                Regional Coordination
+              </Link>
+              <Link to="/organisations" className="text-slate-400 hover:text-white transition-colors py-1">
+                Organisation Portal
+              </Link>
+              <Link to="/talent-passport" className="text-slate-400 hover:text-white transition-colors py-1">
+                Talent Passport &amp; AI
+              </Link>
+              <Link to="/ecosystem-demo" className="text-cyan-300 hover:text-white transition-colors py-1 font-semibold">
+                Live Ecosystem Demo
+              </Link>
               <Link to="/contact" className="text-slate-400 hover:text-white transition-colors py-1">
                 Contact Support
               </Link>

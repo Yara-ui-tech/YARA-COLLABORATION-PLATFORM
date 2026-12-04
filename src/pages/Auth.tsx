@@ -15,6 +15,8 @@ import {
 } from '../services/equityService';
 import { AFRICAN_COUNTRIES, ZIMBABWE_PROVINCES, POPULAR_ZIM_SCHOOLS } from '../constants/locationsData';
 import { sendWelcomeEmail } from '../services/emailService';
+import { getChapters, createChapter } from '../services/chaptersService';
+import { Chapter } from '../types/chapters';
 
 import ForgotPasswordModal from '../components/auth/ForgotPasswordModal';
 
@@ -53,6 +55,12 @@ export default function Auth() {
   const [signupHasSession, setSignupHasSession] = useState(false);
   const [error, setError] = useState('');
   const [publicConsent, setPublicConsent] = useState(true);
+  // Mandatory Chapter Selection or New Chapter Creation on Registration
+  const [availableChapters, setAvailableChapters] = useState<Chapter[]>([]);
+  const [selectedChapterId, setSelectedChapterId] = useState<string>('');
+  const [createNewChapterMode, setCreateNewChapterMode] = useState<boolean>(false);
+  const [newChapterName, setNewChapterName] = useState<string>('');
+  const [newChapterCategory, setNewChapterCategory] = useState<'university' | 'high_school' | 'primary_school' | 'community'>('high_school');
   const [courseFee, setCourseFee] = useState({ amount: 0, currency: 'USD', message: 'Platform access and premium training fees are updated by administrators or confirmed upon inquiry.' });
   const navigate = useNavigate();
   const { user, profile, isAuthReady, loginAsGuest } = useAuth();
@@ -85,6 +93,17 @@ export default function Auth() {
       }
     };
     loadEquityData();
+
+    // Load all existing YARA/YARIA chapters so every registering member can select or create their chapter
+    const loadChaptersList = async () => {
+      try {
+        const list = await getChapters();
+        setAvailableChapters(list || []);
+      } catch (e) {
+        console.warn('Could not load chapters for registration:', e);
+      }
+    };
+    loadChaptersList();
   }, []);
 
   // Check equity scholarship eligibility live as user types
@@ -257,6 +276,50 @@ export default function Auth() {
           return;
         }
 
+        // Enforce mandatory Chapter selection OR Create New Chapter if not listed
+        if (!createNewChapterMode && !selectedChapterId) {
+          setError('Please select your YARA/YARIA Chapter, or choose "Create New Chapter" if your chapter does not exist yet.');
+          setLoading(false);
+          return;
+        }
+        if (createNewChapterMode && !newChapterName.trim()) {
+          setError('Please enter the name of the new chapter you want to create.');
+          setLoading(false);
+          return;
+        }
+
+        let resolvedChapterId = selectedChapterId;
+        let resolvedChapterName =
+          availableChapters.find(c => c.id === selectedChapterId)?.name || '';
+
+        if (createNewChapterMode) {
+          try {
+            const cleanChapterTitle = newChapterName.trim();
+            const shortCode = `YARA-${cleanChapterTitle
+              .replace(/[^A-Za-z0-9]/g, '')
+              .slice(0, 4)
+              .toUpperCase() || 'NEW'}-${Math.floor(10 + Math.random() * 89)}`;
+            const created = await createChapter({
+              name: cleanChapterTitle,
+              code: shortCode,
+              category: newChapterCategory,
+              institution_or_community: schoolInstitution.trim() || cleanChapterTitle,
+              province: province.trim() || 'Mashonaland West',
+              district_or_city: [district.trim(), city.trim()].filter(Boolean).join(', ') || province.trim() || 'Zimbabwe',
+              description: `Official chapter founded during member registration by ${displayName.trim() || email}.`,
+              motto: 'Your Potential. Your Pathway. Your Future.',
+              status: 'active',
+              approval_status: 'pending'
+            } as any);
+            resolvedChapterId = created.id;
+            resolvedChapterName = created.name;
+            setAvailableChapters(prev => [created, ...prev]);
+          } catch (chapErr) {
+            console.warn('Chapter creation fallback:', chapErr);
+            resolvedChapterName = newChapterName.trim();
+          }
+        }
+
         const cleanEmail = email.trim().toLowerCase();
         const ASSIGNED_ADMIN_EMAILS = [
           'manongwasimbarashe394@gmail.com',
@@ -295,7 +358,9 @@ export default function Auth() {
               city: city.trim() || undefined,
               ward: ward.trim() || undefined,
               community: ward.trim() || undefined,
-              school_institution: schoolInstitution.trim() || undefined,
+              school_institution: schoolInstitution.trim() || resolvedChapterName || undefined,
+              chapter_id: resolvedChapterId || undefined,
+              chapter_name: resolvedChapterName || undefined,
               location_region: effectiveLoc || locationRegion.trim() || undefined,
               disability_type: disabilityType,
               public_consent: publicConsent,
@@ -330,7 +395,8 @@ export default function Auth() {
               city: city.trim() || null,
               ward: ward.trim() || null,
               community: ward.trim() || null,
-              school_institution: schoolInstitution.trim() || null,
+              school_institution: schoolInstitution.trim() || resolvedChapterName || null,
+              chapter_position: resolvedChapterName ? `Member — ${resolvedChapterName}` : null,
               location_region: effectiveLoc || locationRegion.trim() || null,
               disability_type: disabilityType,
               public_consent: publicConsent,
@@ -863,6 +929,93 @@ export default function Auth() {
                         </datalist>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Mandatory Chapter Selection or Create New Chapter */}
+                  <div className="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-200/80 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Building2 className="w-4 h-4 text-indigo-700" />
+                        <span className="text-xs font-black text-slate-900 uppercase tracking-wider">
+                          Your YARA / YARIA Chapter *
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreateNewChapterMode(prev => !prev);
+                          setError('');
+                        }}
+                        className="text-[11px] font-black text-indigo-700 hover:text-indigo-900 underline cursor-pointer"
+                      >
+                        {createNewChapterMode ? '← Select Existing Chapter' : '+ Create New Chapter'}
+                      </button>
+                    </div>
+
+                    {!createNewChapterMode ? (
+                      <div className="space-y-2">
+                        <select
+                          required
+                          value={selectedChapterId}
+                          onChange={(e) => {
+                            if (e.target.value === '__CREATE_NEW__') {
+                              setCreateNewChapterMode(true);
+                              setSelectedChapterId('');
+                            } else {
+                              setSelectedChapterId(e.target.value);
+                            }
+                          }}
+                          className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-hidden focus:border-indigo-600"
+                        >
+                          <option value="">-- Select your Chapter (Required) --</option>
+                          {availableChapters.map(ch => (
+                            <option key={ch.id} value={ch.id}>
+                              {ch.name} ({ch.province})
+                            </option>
+                          ))}
+                          <option value="__CREATE_NEW__">
+                            + My chapter is not listed — Create a New Chapter
+                          </option>
+                        </select>
+                        <p className="text-[11px] text-slate-600">
+                          Every member belongs to a chapter. Can&apos;t find your school, university, or community chapter? Click <strong>+ Create New Chapter</strong> above.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                            New Chapter Name *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={newChapterName}
+                            onChange={(e) => setNewChapterName(e.target.value)}
+                            placeholder="e.g. YARA Chinhoyi High School Chapter"
+                            className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-hidden focus:border-indigo-600"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                            Chapter Type *
+                          </label>
+                          <select
+                            value={newChapterCategory}
+                            onChange={(e) => setNewChapterCategory(e.target.value as any)}
+                            className="w-full bg-white border border-indigo-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-hidden focus:border-indigo-600"
+                          >
+                            <option value="high_school">Secondary / High School Chapter</option>
+                            <option value="primary_school">Primary School Chapter</option>
+                            <option value="university">University / College Chapter</option>
+                            <option value="community">Community / Rural Digital Hub Chapter</option>
+                          </select>
+                        </div>
+                        <p className="text-[10px] text-indigo-800 font-semibold">
+                          Your new chapter will be registered immediately in the directory and linked to your member profile.
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Disability & Assistive Support (Leave No One Behind) */}

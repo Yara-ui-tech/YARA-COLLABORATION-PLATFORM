@@ -136,15 +136,15 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
         let localPhoto = '';
         try {
           localPhoto = localStorage.getItem(localKey) || '';
-        } catch {}
+        } catch { }
 
         const resolvedPhoto = isRealUploadedPhoto(existingCard?.member_photo_url)
           ? existingCard!.member_photo_url!
           : isRealUploadedPhoto(profile.avatar_url)
-          ? profile.avatar_url!
-          : isRealUploadedPhoto(localPhoto)
-          ? localPhoto
-          : '';
+            ? profile.avatar_url!
+            : isRealUploadedPhoto(localPhoto)
+              ? localPhoto
+              : '';
         setPhotoUrl(resolvedPhoto);
 
         if (existingCard) {
@@ -205,7 +205,7 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
 
       try {
         localStorage.setItem(`yara_passport_photo_${user.id}`, uploadedUrl);
-      } catch {}
+      } catch { }
 
       await supabase
         .from('profiles')
@@ -236,7 +236,7 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
       }
 
       setStatusNotice('Passport photo saved! Your official double-sided YARA Digital Membership ID Card is unlocked.');
-      if (refreshProfile) await refreshProfile().catch(() => {});
+      if (refreshProfile) await refreshProfile().catch(() => { });
     } catch (err: any) {
       setErrorNotice(err?.message || 'Could not process your passport photo. Please try another clear image.');
     } finally {
@@ -314,9 +314,8 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
 
   return (
     <section
-      className={`rounded-3xl border-2 border-[#258BE8]/40 bg-gradient-to-br from-[#06143F] via-[#07266B] to-[#040B24] text-white shadow-2xl overflow-hidden ${
-        compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
-      }`}
+      className={`rounded-3xl border-2 border-[#258BE8]/40 bg-gradient-to-br from-[#06143F] via-[#07266B] to-[#040B24] text-white shadow-2xl overflow-hidden ${compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
+        }`}
     >
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-white/10">
         <div className="space-y-1">
@@ -374,18 +373,16 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
               <button
                 type="button"
                 onClick={() => setActiveSide('front')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
-                  activeSide === 'front' ? 'bg-[#258BE8] text-white' : 'text-slate-300 hover:text-white'
-                }`}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${activeSide === 'front' ? 'bg-[#258BE8] text-white' : 'text-slate-300 hover:text-white'
+                  }`}
               >
                 FRONT SIDE
               </button>
               <button
                 type="button"
                 onClick={() => setActiveSide('back')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${
-                  activeSide === 'back' ? 'bg-[#258BE8] text-white' : 'text-slate-300 hover:text-white'
-                }`}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition cursor-pointer ${activeSide === 'back' ? 'bg-[#258BE8] text-white' : 'text-slate-300 hover:text-white'
+                  }`}
               >
                 BACK SIDE (QR CODE)
               </button>
@@ -414,11 +411,10 @@ export const YaraMemberIdCard: React.FC<Props> = ({ compact = false }) => {
                 <span>Passport Photo Standards</span>
               </span>
               <span
-                className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                  hasValidPhoto
+                className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${hasValidPhoto
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
                     : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-                }`}
+                  }`}
               >
                 {hasValidPhoto ? 'Verified Photo' : 'Photo Needed'}
               </span>

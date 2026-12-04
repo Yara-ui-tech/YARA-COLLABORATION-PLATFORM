@@ -1389,6 +1389,34 @@ export default function Admin() {
             <Zap className="w-3.5 h-3.5" />
             <span>Launch Expo Deck</span>
           </a>
+          <a
+            href="/inclusion-fund"
+            className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
+          >
+            <HeartHandshake className="w-3.5 h-3.5" />
+            <span>Inclusion Fund</span>
+          </a>
+          <a
+            href="/digital-hub"
+            className="flex items-center space-x-1.5 bg-[#04183B] hover:bg-blue-900 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
+          >
+            <Globe className="w-3.5 h-3.5" />
+            <span>Digital Hubs</span>
+          </a>
+          <a
+            href="/regional-portal"
+            className="flex items-center space-x-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span>Regional Portals</span>
+          </a>
+          <a
+            href="/ecosystem-demo"
+            className="flex items-center space-x-1.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 px-3.5 py-2.5 rounded-xl font-black text-xs transition shadow-sm"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>8-Stage Demo</span>
+          </a>
           <button
             onClick={deletePastData}
             disabled={loading}

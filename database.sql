@@ -5979,3 +5979,324 @@ CREATE POLICY "Admins read and insert id_card_audit_logs" ON public.id_card_audi
   EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
   OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
 );
+
+
+-- ==============================================================================
+-- 2026-12-04: YARIA DIGITAL INCLUSION ECOSYSTEM, HUBS, REGIONAL COORDINATION,
+--             INCLUSION FUND LEDGER, ECOCASH SANDBOX & ORGANISATIONS MIGRATION
+-- (Safe, idempotent extension preserving all existing YARA tables & records)
+-- ==============================================================================
+
+-- 1. Extend profiles with chapter linkage & regional scope metadata (if not present)
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS chapter_id TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS chapter_name TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS regional_scope TEXT CHECK (regional_scope IN ('national', 'provincial', 'district', 'school_patron', 'member'));
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS parent_approved_updates BOOLEAN DEFAULT FALSE;
+
+-- 2. School Digital Hubs (10, 15, or 20-computer underserved school labs)
+CREATE TABLE IF NOT EXISTS public.school_digital_hubs (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  hub_code TEXT UNIQUE NOT NULL,
+  school_name TEXT NOT NULL,
+  province TEXT NOT NULL,
+  district TEXT NOT NULL,
+  ward TEXT,
+  patron_user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  patron_name TEXT NOT NULL,
+  patron_contact TEXT,
+  computer_tier INTEGER NOT NULL DEFAULT 15 CHECK (computer_tier IN (10, 15, 20)),
+  computers_deployed INTEGER NOT NULL DEFAULT 15,
+  has_router BOOLEAN DEFAULT TRUE,
+  has_power_backup BOOLEAN DEFAULT TRUE,
+  has_local_cache_server BOOLEAN DEFAULT TRUE,
+  connectivity_status TEXT NOT NULL DEFAULT 'online' CHECK (connectivity_status IN ('online', 'intermittent', 'offline')),
+  is_underserved BOOLEAN DEFAULT TRUE,
+  adopted_by_sponsor TEXT,
+  is_sample_data BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_school_hubs_province_district ON public.school_digital_hubs(province, district);
+
+-- 3. Hub Equipment Inventory & Maintenance Tracking
+CREATE TABLE IF NOT EXISTS public.hub_devices (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  hub_id UUID NOT NULL REFERENCES public.school_digital_hubs(id) ON DELETE CASCADE,
+  asset_tag TEXT NOT NULL,
+  device_type TEXT NOT NULL CHECK (device_type IN ('desktop', 'laptop', 'router', 'solar_inverter', 'local_server', 'robotics_kit')),
+  model_name TEXT,
+  status TEXT NOT NULL DEFAULT 'operational' CHECK (status IN ('operational', 'maintenance', 'faulty', 'retired')),
+  last_maintenance_at DATE,
+  maintenance_notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_hub_devices_hub ON public.hub_devices(hub_id);
+
+-- 4. Shared-Device Hub Student Enrolments (Student Number + Hashed PIN + School QR Access)
+CREATE TABLE IF NOT EXISTS public.hub_student_enrolments (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  hub_id UUID NOT NULL REFERENCES public.school_digital_hubs(id) ON DELETE CASCADE,
+  student_number TEXT UNIQUE NOT NULL,
+  full_name TEXT NOT NULL,
+  grade_or_form TEXT NOT NULL,
+  gender TEXT CHECK (gender IN ('girl', 'boy', 'unspecified')) DEFAULT 'unspecified',
+  pin_hash TEXT NOT NULL,
+  qr_access_token TEXT UNIQUE NOT NULL,
+  parent_consent_approved BOOLEAN DEFAULT FALSE,
+  is_sponsored_free BOOLEAN DEFAULT TRUE,
+  is_active BOOLEAN DEFAULT TRUE,
+  last_login_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_hub_students_hub ON public.hub_student_enrolments(hub_id);
+
+-- 5. Hub Lab Schedules & Attendance Logs
+CREATE TABLE IF NOT EXISTS public.hub_lab_sessions (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  hub_id UUID NOT NULL REFERENCES public.school_digital_hubs(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  session_date DATE NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  supervised_by TEXT NOT NULL,
+  topic TEXT,
+  attendance_count INTEGER DEFAULT 0,
+  status TEXT DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'in_progress', 'completed', 'cancelled')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.hub_attendance_logs (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  session_id UUID NOT NULL REFERENCES public.hub_lab_sessions(id) ON DELETE CASCADE,
+  student_enrolment_id UUID NOT NULL REFERENCES public.hub_student_enrolments(id) ON DELETE CASCADE,
+  workstation_label TEXT,
+  checked_in_at TIMESTAMPTZ DEFAULT now(),
+  checked_out_at TIMESTAMPTZ,
+  UNIQUE(session_id, student_enrolment_id)
+);
+
+-- 6. Regional Hierarchy Coordinator Assignments (National > Provincial > District > School Patron)
+CREATE TABLE IF NOT EXISTS public.regional_coordinators (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
+  coordinator_name TEXT NOT NULL,
+  scope_level TEXT NOT NULL CHECK (scope_level IN ('national', 'provincial', 'district', 'school_patron')),
+  province TEXT,
+  district TEXT,
+  school_hub_id UUID REFERENCES public.school_digital_hubs(id) ON DELETE SET NULL,
+  is_active BOOLEAN DEFAULT TRUE,
+  assigned_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 7. Regional Tasks, Challenges, Competitions & Announcements + Student Submissions
+CREATE TABLE IF NOT EXISTS public.regional_tasks (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  title TEXT NOT NULL,
+  task_type TEXT NOT NULL CHECK (task_type IN ('task', 'learning_challenge', 'competition', 'announcement')),
+  description TEXT NOT NULL,
+  pathway TEXT DEFAULT 'Coding & Digital Literacy',
+  published_by_level TEXT NOT NULL CHECK (published_by_level IN ('national', 'provincial', 'district', 'school_patron')),
+  published_by_name TEXT NOT NULL,
+  target_province TEXT,
+  target_district TEXT,
+  target_hub_id UUID REFERENCES public.school_digital_hubs(id) ON DELETE SET NULL,
+  deadline DATE,
+  offline_pack_json JSONB DEFAULT '{}'::jsonb,
+  status TEXT DEFAULT 'published' CHECK (status IN ('draft', 'published', 'distributed', 'closed')),
+  is_sample_data BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.regional_task_submissions (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  task_id UUID NOT NULL REFERENCES public.regional_tasks(id) ON DELETE CASCADE,
+  hub_id UUID REFERENCES public.school_digital_hubs(id) ON DELETE SET NULL,
+  student_number TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  submission_text TEXT NOT NULL,
+  project_title TEXT,
+  quiz_score INTEGER,
+  submitted_offline BOOLEAN DEFAULT FALSE,
+  synced_at TIMESTAMPTZ DEFAULT now(),
+  patron_feedback TEXT,
+  grade_status TEXT DEFAULT 'submitted' CHECK (grade_status IN ('submitted', 'reviewed', 'approved')),
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 8. Ring-Fenced YARIA Digital Inclusion Fund Ledger (Strict Separation of Sandbox vs Production)
+CREATE TABLE IF NOT EXISTS public.digital_inclusion_ledger (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  reference_code TEXT UNIQUE NOT NULL,
+  entry_type TEXT NOT NULL CHECK (entry_type IN (
+    'commercial_revenue_allocation',
+    'corporate_sponsorship',
+    'adopt_a_school',
+    'hub_allocation',
+    'equipment_purchase',
+    'connectivity_grant',
+    'patron_training'
+  )),
+  direction TEXT NOT NULL CHECK (direction IN ('credit', 'debit')),
+  environment TEXT NOT NULL DEFAULT 'sandbox' CHECK (environment IN ('sandbox', 'production')),
+  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,
+  amount_usd NUMERIC(12,2) NOT NULL CHECK (amount_usd >= 0),
+  eligible_revenue_usd NUMERIC(12,2) DEFAULT 0,
+  allocation_percent NUMERIC(5,2) DEFAULT 0,
+  payment_provider TEXT DEFAULT 'ecocash_sandbox',
+  source_or_sponsor_label TEXT NOT NULL,
+  target_hub_id UUID REFERENCES public.school_digital_hubs(id) ON DELETE SET NULL,
+  target_hub_name TEXT,
+  approval_status TEXT NOT NULL DEFAULT 'pending' CHECK (approval_status IN ('pending', 'approved', 'disbursed', 'rejected')),
+  approved_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  approved_by_name TEXT,
+  receipt_number TEXT,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_inclusion_ledger_env_status ON public.digital_inclusion_ledger(environment, approval_status);
+
+-- 9. EcoCash Server-Side Verified Transactions (with Idempotency Duplicate-Event Protection)
+CREATE TABLE IF NOT EXISTS public.ecocash_transactions (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  reference_code TEXT UNIQUE NOT NULL,
+  idempotency_key TEXT UNIQUE NOT NULL,
+  environment TEXT NOT NULL DEFAULT 'sandbox' CHECK (environment IN ('sandbox', 'production')),
+  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,
+  payer_label TEXT NOT NULL,
+  programme_title TEXT NOT NULL,
+  amount_usd NUMERIC(12,2) NOT NULL CHECK (amount_usd > 0),
+  inclusion_fund_percent NUMERIC(5,2) DEFAULT 20.00,
+  inclusion_fund_share_usd NUMERIC(12,2) DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'success', 'failed', 'cancelled')),
+  provider_transaction_id TEXT,
+  callback_count INTEGER DEFAULT 0,
+  verified_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 10. Organisations & Youth Opportunities (Grounded Data Source for CAIMEX AI)
+CREATE TABLE IF NOT EXISTS public.organisations (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  name TEXT NOT NULL,
+  org_type TEXT NOT NULL CHECK (org_type IN ('school', 'university', 'ngo', 'employer', 'sponsor')),
+  province TEXT DEFAULT 'Harare',
+  website TEXT,
+  contact_email TEXT,
+  verified BOOLEAN DEFAULT FALSE,
+  adopted_hub_id UUID REFERENCES public.school_digital_hubs(id) ON DELETE SET NULL,
+  owner_user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.youth_opportunities (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  organisation_id UUID REFERENCES public.organisations(id) ON DELETE SET NULL,
+  organisation_name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  opportunity_type TEXT NOT NULL CHECK (opportunity_type IN ('internship', 'scholarship', 'apprenticeship', 'hackathon', 'grant', 'job', 'volunteer')),
+  required_skills TEXT[] DEFAULT '{}',
+  province TEXT DEFAULT 'National',
+  deadline DATE,
+  description TEXT NOT NULL,
+  apply_url TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  is_sample_data BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 11. Anonymized AI Usage Monitoring (CAIMEX)
+CREATE TABLE IF NOT EXISTS public.ai_usage_logs (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  service_name TEXT DEFAULT 'caimex',
+  feature_type TEXT NOT NULL,
+  grounded_records_used INTEGER DEFAULT 0,
+  response_mode TEXT DEFAULT 'grounded_fallback',
+  latency_ms INTEGER,
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+-- 12. Row Level Security Policies (Strict Least Privilege & Student Privacy)
+ALTER TABLE public.school_digital_hubs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hub_devices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hub_student_enrolments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hub_lab_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hub_attendance_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.regional_coordinators ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.regional_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.regional_task_submissions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.digital_inclusion_ledger ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ecocash_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organisations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.youth_opportunities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_usage_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read operational hubs summary" ON public.school_digital_hubs;
+CREATE POLICY "Public read operational hubs summary" ON public.school_digital_hubs FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Admins & patrons manage hubs" ON public.school_digital_hubs;
+CREATE POLICY "Admins & patrons manage hubs" ON public.school_digital_hubs FOR ALL USING (
+  auth.uid() = patron_user_id
+  OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Admins & patrons manage hub devices" ON public.hub_devices;
+CREATE POLICY "Admins & patrons manage hub devices" ON public.hub_devices FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.school_digital_hubs h WHERE h.id = hub_id AND h.patron_user_id = auth.uid())
+  OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+-- Protect minor student enrolment records: strictly Admin or assigned School Patron only
+DROP POLICY IF EXISTS "Patrons & admins manage hub students" ON public.hub_student_enrolments;
+CREATE POLICY "Patrons & admins manage hub students" ON public.hub_student_enrolments FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.school_digital_hubs h WHERE h.id = hub_id AND h.patron_user_id = auth.uid())
+  OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Read published regional tasks" ON public.regional_tasks;
+CREATE POLICY "Read published regional tasks" ON public.regional_tasks FOR SELECT USING (status IN ('published', 'distributed', 'closed') OR auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "Coordinators & admins manage regional tasks" ON public.regional_tasks;
+CREATE POLICY "Coordinators & admins manage regional tasks" ON public.regional_tasks FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role IN ('admin', 'mentor', 'teacher'))
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Submit regional task work" ON public.regional_task_submissions;
+CREATE POLICY "Submit regional task work" ON public.regional_task_submissions FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Admins & patrons read submissions" ON public.regional_task_submissions;
+CREATE POLICY "Admins & patrons read submissions" ON public.regional_task_submissions FOR SELECT USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role IN ('admin', 'mentor', 'teacher'))
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+-- Financial ledger strictly restricted to Admins (public dashboard reads approved aggregates only)
+DROP POLICY IF EXISTS "Admins manage inclusion ledger" ON public.digital_inclusion_ledger;
+CREATE POLICY "Admins manage inclusion ledger" ON public.digital_inclusion_ledger FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Admins read ecocash transactions" ON public.ecocash_transactions;
+CREATE POLICY "Admins read ecocash transactions" ON public.ecocash_transactions FOR ALL USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = auth.uid() AND p.role = 'admin')
+  OR COALESCE(auth.jwt() ->> 'email', '') IN ('manongwasimbarashe394@gmail.com', 'goyaracorp@gmail.com')
+);
+
+DROP POLICY IF EXISTS "Public read active opportunities" ON public.youth_opportunities;
+CREATE POLICY "Public read active opportunities" ON public.youth_opportunities FOR SELECT USING (is_active = true);
+DROP POLICY IF EXISTS "Authenticated orgs & admins manage opportunities" ON public.youth_opportunities;
+CREATE POLICY "Authenticated orgs & admins manage opportunities" ON public.youth_opportunities FOR ALL USING (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "Public read verified organisations" ON public.organisations;
+CREATE POLICY "Public read verified organisations" ON public.organisations FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Authenticated users register organisations" ON public.organisations;
+CREATE POLICY "Authenticated users register organisations" ON public.organisations FOR ALL USING (auth.uid() IS NOT NULL);

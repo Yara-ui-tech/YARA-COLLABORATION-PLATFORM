@@ -4,6 +4,15 @@ import { Server as SocketIOServer } from 'socket.io';
 import cors from 'cors';
 import fs from 'fs';
 import path from 'path';
+import { checkCaimexRateLimit, runCaimexAssistant } from './services/caimexService';
+import {
+  getEcoCashRuntimeMode,
+  initiateEcoCashPayment,
+  listEcoCashTransactions,
+  processEcoCashCallback,
+  verifyEcoCashTransaction
+} from './services/ecocashService';
+import { dispatchEconetA2PSms } from './services/econetSmsService';
 
 const app = express();
 const server = http.createServer(app);
@@ -690,6 +699,110 @@ app.delete('/api/bootcamp/registrations/:id', (req: Request, res: Response) => {
   regs = regs.filter(r => r.id !== id);
   writeJsonFile('bootcamp_registrations.json', regs);
   res.json({ success: true, deleted: id });
+});
+
+// ==========================================
+// 10. YARIA SECURE INTEGRATIONS: CAIMEX AI, ECOCASH SANDBOX & ECONET A2P SMS
+// ==========================================
+app.post('/api/ai/caimex', async (req: Request, res: Response) => {
+  try {
+    const clientIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'local');
+    const rate = checkCaimexRateLimit(clientIp);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: `Rate limit exceeded. Please retry in ${rate.retryAfterSeconds} seconds.`
+      });
+    }
+
+    const { feature, prompt, skills, interests, province, educationLevel, groundedCourses, groundedOpportunities } = req.body || {};
+    if (!feature || !prompt) {
+      return res.status(400).json({ error: 'feature and prompt are required.' });
+    }
+
+    const result = await runCaimexAssistant({
+      feature,
+      prompt: String(prompt),
+      skills: Array.isArray(skills) ? skills.map(String) : [],
+      interests: Array.isArray(interests) ? interests.map(String) : [],
+      province: province ? String(province) : undefined,
+      educationLevel: educationLevel ? String(educationLevel) : undefined,
+      groundedCourses: Array.isArray(groundedCourses) ? groundedCourses : [],
+      groundedOpportunities: Array.isArray(groundedOpportunities) ? groundedOpportunities : []
+    });
+
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: 'CAIMEX advisor request failed safely.', details: err?.message });
+  }
+});
+
+app.get('/api/payments/ecocash/status', (_req: Request, res: Response) => {
+  res.json(getEcoCashRuntimeMode());
+});
+
+app.post('/api/payments/ecocash/initiate', (req: Request, res: Response) => {
+  try {
+    const { payerLabel, programmeTitle, amountUsd, inclusionFundPercent, idempotencyKey } = req.body || {};
+    const initiated = initiateEcoCashPayment({
+      payerLabel,
+      programmeTitle,
+      amountUsd: Number(amountUsd),
+      inclusionFundPercent: inclusionFundPercent !== undefined ? Number(inclusionFundPercent) : 20,
+      idempotencyKey
+    });
+    res.json({
+      success: true,
+      ...initiated,
+      runtime: getEcoCashRuntimeMode()
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Invalid EcoCash initiation payload.' });
+  }
+});
+
+app.post('/api/payments/ecocash/callback', (req: Request, res: Response) => {
+  try {
+    const { referenceCode, callbackEventId, status, providerTransactionId } = req.body || {};
+    if (!referenceCode || !['success', 'failed', 'cancelled', 'pending'].includes(status)) {
+      return res.status(400).json({ error: 'referenceCode and valid status are required.' });
+    }
+    const processed = processEcoCashCallback({
+      referenceCode: String(referenceCode),
+      callbackEventId: String(callbackEventId || `${referenceCode}:${status}`),
+      status,
+      providerTransactionId
+    });
+    res.json({ success: true, ...processed });
+  } catch (err: any) {
+    res.status(404).json({ error: err?.message || 'Callback processing failed.' });
+  }
+});
+
+app.get('/api/payments/ecocash/verify/:reference', (req: Request, res: Response) => {
+  const tx = verifyEcoCashTransaction(req.params.reference);
+  if (!tx) return res.status(404).json({ error: 'Transaction reference not found.' });
+  res.json({ verified: true, transaction: tx });
+});
+
+app.get('/api/payments/ecocash/transactions', (_req: Request, res: Response) => {
+  res.json({
+    runtime: getEcoCashRuntimeMode(),
+    transactions: listEcoCashTransactions()
+  });
+});
+
+app.post('/api/notifications/econet-sms/send', async (req: Request, res: Response) => {
+  try {
+    const { recipientPhone, message, purpose } = req.body || {};
+    const result = await dispatchEconetA2PSms({
+      recipientPhone: String(recipientPhone || ''),
+      message: String(message || ''),
+      purpose: purpose === 'otp' || purpose === 'patron_alert' ? purpose : 'notification'
+    });
+    res.json({ success: true, ...result });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'SMS dispatch validation failed.' });
+  }
 });
 
 // Global 404 Handler for API
