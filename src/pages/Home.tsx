@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   BookOpen, 
@@ -15,7 +15,6 @@ import {
   Award,
   CheckCircle2,
   Building2,
-  QrCode,
   ExternalLink,
   Calendar,
   MapPin
@@ -33,8 +32,6 @@ import { getOrganizationPosts } from '../services/organizationPostsService';
 import { getLiveTotalModulesCount } from '../services/unifiedCourseService';
 import { likesService } from '../services/likesService';
 import { useAuth } from '../components/AuthContext';
-import { YaraVectorCertificateRenderer } from '../components/certificates/YaraVectorCertificateRenderer';
-import { createDefaultYaraDesign } from '../services/yaraCertificateStudioService';
 import { YARA_OFFICIAL_DOMAIN } from '../types/certificateDesigner';
 
 export default function Home() {
@@ -48,21 +45,6 @@ export default function Home() {
     profile?.role === 'admin' ||
     userEmail === 'manongwasimbarashe394@gmail.com' ||
     userEmail === 'goyaracorp@gmail.com';
-
-  const showcaseCertificate = useMemo(
-    () =>
-      createDefaultYaraDesign({
-        category: 'ai-for-educators',
-        certificateTitle: 'CERTIFICATE OF COMPLETION',
-        programmeSubtitle: 'AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION',
-        recipientName: 'Rukarwa Kiriana',
-        achievement: 'Distinction in Educational AI Pedagogy',
-        certificateNumber: 'YARA-AI-EDU-2026-0001',
-        issueDate: '20 September 2026',
-        hideInstitution: true
-      }),
-    []
-  );
 
   useEffect(() => {
     async function loadFeed() {
@@ -354,64 +336,7 @@ export default function Home() {
       </section>
 
       {/* =========================================================================
-          3. LIVE ACCREDITATION & VERIFIABLE CREDENTIALS SHOWCASE
-         ========================================================================= */}
-      <section className="py-20 border-y border-white/10 bg-[#06143F]/45">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-5 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
-              <QrCode className="w-3.5 h-3.5" />
-              <span>Anti-Fraud Accreditation Engine</span>
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">
-              Instant QR-Verified Credentials on {YARA_OFFICIAL_DOMAIN}
-            </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Every graduate of our Robotics Academy, National Championships, and AI for Educators Bootcamp receives a vector-sharp, microtext-watermarked credential verified directly against our live database.
-            </p>
-            <ul className="space-y-2.5 text-xs text-slate-200 font-medium">
-              {[
-                'Unique non-duplicate serial numbers (YARA-[PROGRAMME]-[YEAR]-[SERIAL])',
-                'Continuous microtext security watermark & 300 DPI print-ready PDF',
-                'Live Revoked / Expired / Valid status lookup for employers & schools'
-              ].map(line => (
-                <li key={line} className="flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#F5D77B] shrink-0 mt-0.5" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                to="/verify"
-                className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-emerald-600/20"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>Verify a Certificate</span>
-              </Link>
-              <Link
-                to="/events/ai-for-educators"
-                className="px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-white/15 text-xs font-bold flex items-center gap-2"
-              >
-                <Award className="w-4 h-4 text-[#F5D77B]" />
-                <span>AI for Educators</span>
-              </Link>
-            </div>
-          </div>
-
-          <div className="lg:col-span-7">
-            <div className="p-2.5 sm:p-3.5 rounded-3xl bg-[#06143F] border-2 border-[#D9A52B]/50 shadow-2xl shadow-blue-950/60">
-              <YaraVectorCertificateRenderer
-                design={showcaseCertificate}
-                certificateNumber="YARA-AI-EDU-2026-0001"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =========================================================================
-          4. STRATEGIC PARTNERSHIP & EXHIBITION CTA BANNER
+          3. STRATEGIC PARTNERSHIP & EXHIBITION CTA BANNER
          ========================================================================= */}
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="rounded-3xl bg-gradient-to-r from-[#06143F] via-[#073B91] to-[#06143F] border border-[#D9A52B]/40 p-8 sm:p-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-2xl">
