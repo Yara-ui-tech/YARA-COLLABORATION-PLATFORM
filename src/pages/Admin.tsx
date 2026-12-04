@@ -38,8 +38,7 @@ import RegionalCoordinatorPortal from './RegionalCoordinatorPortal';
 import SchoolDigitalHubPortal from './SchoolDigitalHubPortal';
 import DigitalInclusionFundPage from './DigitalInclusionFundPage';
 import OrganisationPortal from './OrganisationPortal';
-import YariaDemoJourneyPage from './YariaDemoJourneyPage';
-import { Sliders, Heart, Upload, HeartHandshake, Layers, Monitor, Briefcase, Play } from 'lucide-react';
+import { Sliders, Heart, Upload, HeartHandshake, Layers, Monitor, Briefcase } from 'lucide-react';
 
 interface UserProfile {
   id: string;
@@ -131,7 +130,7 @@ export default function Admin() {
   const effectiveMasterMode = isMasterAdmin && consoleViewMode === 'master';
 
   const getHubForTab = (tab: string): AdminHub => {
-    if (['ecosystem_regional', 'ecosystem_hubs', 'ecosystem_fund', 'ecosystem_orgs', 'ecosystem_demo'].includes(tab)) return 'ecosystem';
+    if (['ecosystem_regional', 'ecosystem_hubs', 'ecosystem_fund', 'ecosystem_orgs'].includes(tab)) return 'ecosystem';
     if (['site_content', 'shop_manager', 'org_posts', 'impact_gallery', 'feedbacks_testimonials'].includes(tab)) return 'webpage';
     if (['certificates_studio', 'learning_academy', 'resources_media', 'yara_kids', 'brainstorming', 'curriculum', 'lms_evaluations'].includes(tab)) return 'lms';
     if (['competitions', 'competition_teams', 'events', 'virtual_comp', 'yara_competition'].includes(tab)) return 'competitions';
@@ -1357,7 +1356,6 @@ export default function Admin() {
       { id: 'ecosystem_hubs', label: 'School Digital Hubs & Patrons', icon: Monitor, badge: 'Offline Labs' },
       { id: 'ecosystem_fund', label: 'Digital Inclusion Fund & EcoCash', icon: HeartHandshake, badge: 'Cross-Subsidy' },
       { id: 'ecosystem_orgs', label: 'Organisations & Opportunities', icon: Briefcase, badge: 'Partners' },
-      { id: 'ecosystem_demo', label: '8-Stage Ecosystem Demo', icon: Play, badge: 'Sandbox' },
     ],
     members: [
       { id: 'members', label: 'Member Directory & IDs', icon: Users },
@@ -1980,7 +1978,6 @@ export default function Admin() {
         {activeTab === 'ecosystem_hubs' && <SchoolDigitalHubPortal />}
         {activeTab === 'ecosystem_fund' && <DigitalInclusionFundPage />}
         {activeTab === 'ecosystem_orgs' && <OrganisationPortal />}
-        {activeTab === 'ecosystem_demo' && <YariaDemoJourneyPage />}
         {activeTab === 'yara_kids' && <YaraKidsAdminTab />}
         {activeTab === 'feedbacks_testimonials' && <FeedbacksTestimonialsAdminTab />}
         {activeTab === 'id_card_designer' && <IdCardManagementAdminTab />}

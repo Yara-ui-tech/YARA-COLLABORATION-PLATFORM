@@ -220,6 +220,16 @@ export default function EconetEnovateExpo() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_50%_-15%,rgba(229,25,55,0.28),rgba(11,62,158,0.22),rgba(3,8,28,0))] pointer-events-none" />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 relative z-10 text-center space-y-6">
+          <div className="flex justify-center">
+            <Link
+              to="/events"
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-blue-200 text-xs font-bold transition"
+            >
+              <span>Events</span>
+              <span className="text-slate-400">/</span>
+              <span className="text-white">Econet E-Novate Expo 2026</span>
+            </Link>
+          </div>
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-500/15 border border-red-500/40 text-red-200 text-xs font-black uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5 text-[#F5D77B]" />
             <span>Limited Campaign • Active Until 9 December 2026</span>

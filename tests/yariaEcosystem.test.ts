@@ -21,8 +21,14 @@ import {
   ensureSyntheticDemoSeed,
   hashStudentPin,
   listInclusionLedgerEntries,
+  listOrganisations,
+  listRegionalTasks,
+  listSchoolDigitalHubs,
+  listYouthOpportunities,
   patronResetStudentPin,
+  publishRegionalTask,
   recordInclusionLedgerEntry,
+  saveSchoolDigitalHub,
   submitStudentTaskWork,
   syncPendingOfflineSubmissions,
   listTaskSubmissions
@@ -63,10 +69,34 @@ async function runTests() {
     }
   }
 
+  // 0. Zero Mock Data Verification
+  await test('Zero mock/sample data is auto-seeded in clean storage', async () => {
+    const seed = await ensureSyntheticDemoSeed();
+    assert.equal(seed.hubs.length, 0);
+    assert.equal(seed.students.length, 0);
+    assert.equal(seed.tasks.length, 0);
+    assert.equal((await listSchoolDigitalHubs()).length, 0);
+    assert.equal((await listRegionalTasks()).length, 0);
+    assert.equal((await listOrganisations()).length, 0);
+    assert.equal((await listYouthOpportunities()).length, 0);
+  });
+
   // 1. Shared-Computer Student PIN Auth, QR Login & Patron PIN Reset
   await test('Shared-computer student enrolment, hashed PIN auth, wrong PIN rejection, QR auth & Patron PIN reset', async () => {
-    const seed = await ensureSyntheticDemoSeed();
-    const hub = seed.hubs[0];
+    const hub = await saveSchoolDigitalHub({
+      hub_code: 'HUB-TEST-01',
+      school_name: 'Unit Test Rural Hub',
+      province: 'Mashonaland West',
+      district: 'Makonde',
+      patron_name: 'Unit Test Patron',
+      computer_tier: 15,
+      computers_deployed: 15,
+      has_router: true,
+      has_power_backup: true,
+      has_local_cache_server: true,
+      connectivity_status: 'online',
+      is_underserved: true
+    });
 
     const { student, issuedPin } = await enrollHubStudent({
       hub_id: hub.id,
@@ -98,17 +128,31 @@ async function runTests() {
 
   // 2. Offline Learning Pack Caching + Offline Submission Queue + Reconnect Sync
   await test('Offline learning pack cache, offline student submission queue, and reconnect sync', async () => {
-    const seed = await ensureSyntheticDemoSeed();
-    const packs = cacheTasksForOfflineHub(seed.tasks);
-    assert.ok(packs.length >= 2);
+    const hubs = await listSchoolDigitalHubs();
+    const hub = hubs[0];
+    const createdTask = await publishRegionalTask({
+      title: 'Offline Robotics Sensor Task',
+      task_type: 'task',
+      description: 'Test offline task caching and student work sync.',
+      pathway: 'Robotics, Electronics & IoT',
+      published_by_level: 'provincial',
+      published_by_name: 'Unit Test Coordinator',
+      target_province: 'Mashonaland West',
+      target_district: 'Makonde',
+      target_hub_id: hub.id,
+      status: 'distributed'
+    });
+
+    const packs = cacheTasksForOfflineHub([createdTask]);
+    assert.ok(packs.length >= 1);
     assert.equal(getCachedOfflinePacks().length, packs.length);
 
     const sub = await submitStudentTaskWork(
       {
-        task_id: seed.tasks[0].id,
-        hub_id: seed.hubs[0].id,
+        task_id: createdTask.id,
+        hub_id: hub.id,
         student_number: 'YARIA-STU-001',
-        student_name: 'Rumbidzai Chikwanda',
+        student_name: 'Tatenda Rural Student',
         project_title: 'Offline Solar Moisture Controller',
         submission_text: 'Completed offline in Makonde lab without mobile data.',
         quiz_score: 100,
@@ -351,7 +395,7 @@ async function runTests() {
     assert.ok(!serialized.includes('email'), 'Personal email must not appear in public verification response');
   });
 
-  console.log(`\n🎉 Completed YARIA Ecosystem Automated Suite: ${passed}/7 tests passed.`);
+  console.log(`\n🎉 Completed YARIA Ecosystem Automated Suite: ${passed}/8 tests passed.`);
 }
 
 runTests();

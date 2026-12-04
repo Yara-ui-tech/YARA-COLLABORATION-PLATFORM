@@ -6,7 +6,6 @@ import {
 import { useAuth } from '../AuthContext';
 import { ASSETS } from '../../constants/assets';
 import { cn } from '../../lib/utils';
-import { isEconetExpoActive } from '../../utils/econetExpoCampaign';
 
 export default function PublicHeader() {
   const location = useLocation();
@@ -14,18 +13,18 @@ export default function PublicHeader() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const userEmail = (user?.email || profile?.email || '').toLowerCase().trim();
+  const normalizedRole = String(profile?.role || user?.user_metadata?.role || '').toLowerCase().trim();
   const isAdmin =
-    profile?.role === 'admin' ||
+    normalizedRole === 'admin' ||
+    ['regional_coordinator', 'provincial_coordinator', 'district_coordinator', 'school_patron', 'coordinator'].includes(normalizedRole) ||
     userEmail === 'manongwasimbarashe394@gmail.com' ||
     userEmail === 'goyaracorp@gmail.com';
-  const isMentor = profile?.role === 'mentor';
+  const isMentor = normalizedRole === 'mentor';
 
-  // Clean, focused primary navigation tabs (6 essential items; Econet Expo auto-hides after 9 Dec 2026)
+  // Clean, focused primary navigation tabs — Econet E-Novate Expo falls under Events
   const navLinks = [
     { label: 'Home', path: '/' },
-    ...(isEconetExpoActive()
-      ? [{ label: 'Econet Expo', path: '/econet-expo' }]
-      : [{ label: 'Chapters', path: '/chapters' }]),
+    { label: 'Events', path: '/events' },
     { label: 'Academy', path: '/learn' },
     { label: 'Shop', path: '/shop' },
     { label: 'Competitions', path: '/competitions' },

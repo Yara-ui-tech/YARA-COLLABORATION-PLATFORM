@@ -17,6 +17,13 @@ import EventEditModal from '../components/events/EventEditModal';
 import { fetchAllEvents, saveEventItem, deleteEventItem, EventItem } from '../constants/eventsData';
 import { useAuth } from '../components/AuthContext';
 import Breadcrumbs from '../components/Breadcrumbs';
+import {
+  ECONET_EXPO_DATES_LABEL,
+  ECONET_EXPO_REGISTER_DISPLAY,
+  ECONET_EXPO_REGISTER_URL,
+  ECONET_EXPO_VENUE,
+  isEconetExpoActive
+} from '../utils/econetExpoCampaign';
 
 interface Event extends EventItem {}
 
@@ -208,6 +215,51 @@ export default function Events() {
           </div>
         ) : (
           <div className="space-y-10">
+            {/* ECONET E-NOVATE EXPO 2026 (Falls cleanly under Events while active) */}
+            {isEconetExpoActive() && (activeFilter === 'all' || activeFilter === 'physical') && (
+              <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#04183B] via-[#0B2D78] to-[#081533] border border-[#D9A52B]/40 text-white shadow-2xl relative overflow-hidden">
+                <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                  <div className="space-y-3 max-w-2xl">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-3 py-1 bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] text-[#06143F] rounded-full text-[10px] font-black uppercase tracking-wider">
+                        Featured Event • National Exhibition
+                      </span>
+                      <span className="px-3 py-1 bg-white/10 text-cyan-200 border border-cyan-400/30 rounded-full text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3" /> {ECONET_EXPO_DATES_LABEL}
+                      </span>
+                      <span className="px-3 py-1 bg-white/10 text-blue-100 border border-white/15 rounded-full text-[10px] font-bold inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-rose-400" /> {ECONET_EXPO_VENUE}
+                      </span>
+                    </div>
+                    <h3 className="text-2xl sm:text-3xl font-black tracking-tight">
+                      Econet E-Novate Expo 2026 — Attend Representing YARA
+                    </h3>
+                    <p className="text-sm text-blue-100/85 leading-relaxed">
+                      Register for free at <strong className="text-cyan-300">{ECONET_EXPO_REGISTER_DISPLAY}</strong>, sign up as a full YARA member to download your official <strong className="text-[#F5D77B]">“I Am Attending on Behalf of YARA”</strong> delegate tag &amp; Digital Member ID Card now, and unlock your Certificate of Representation starting 8 December 2026.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-3 shrink-0">
+                    <a
+                      href={ECONET_EXPO_REGISTER_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2 transition"
+                    >
+                      <span>Free Expo Registration</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                    <Link
+                      to="/events/econet-enovate-expo"
+                      className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider inline-flex items-center gap-2 shadow-lg transition"
+                    >
+                      <Award className="w-4 h-4" />
+                      <span>Open Event &amp; YARA Tag</span>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* DYNAMIC FEATURED UPCOMING EVENT (Replacing expired past bootcamp) */}
             {events.length > 0 && (
               <div className="p-6 sm:p-8 md:p-10 rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950/70 to-slate-900 border border-cyan-500/30 text-white shadow-2xl relative overflow-hidden">

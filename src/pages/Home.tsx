@@ -118,7 +118,7 @@ export default function Home() {
           {showEconetExpo && (
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <Link
-                to="/econet-expo"
+                to="/events/econet-enovate-expo"
                 className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#C8102E]/90 to-[#073B91]/90 hover:brightness-110 border border-[#F5D77B]/60 text-white text-xs font-black tracking-wider uppercase transition shadow-lg shadow-red-600/20"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#F5D77B]" />
@@ -240,7 +240,7 @@ export default function Home() {
                 <ExternalLink className="w-4 h-4" />
               </a>
               <Link
-                to="/econet-expo"
+                to="/events/econet-enovate-expo"
                 className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#F5D77B] to-[#D9A52B] hover:brightness-105 text-[#06143F] font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg"
               >
                 <Award className="w-4 h-4" />

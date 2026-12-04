@@ -65,8 +65,8 @@ export default function DigitalInclusionFundPage() {
 
   // EcoCash Sandbox Commercial Checkout State
   const [selectedOfferingId, setSelectedOfferingId] = useState(PAID_COMMERCIAL_OFFERINGS[0].id);
-  const [payerLabel, setPayerLabel] = useState('Harare Urban STEM Academy');
-  const [customerMsisdn, setCustomerMsisdn] = useState('263771234567');
+  const [payerLabel, setPayerLabel] = useState('');
+  const [customerMsisdn, setCustomerMsisdn] = useState('');
   const [simulatedOutcome, setSimulatedOutcome] = useState<'success' | 'failed' | 'cancelled'>('success');
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [lastTxRef, setLastTxRef] = useState<string | null>(null);
@@ -77,9 +77,9 @@ export default function DigitalInclusionFundPage() {
 
   // Admin Hub Allocation Form State
   const [allocHubId, setAllocHubId] = useState('');
-  const [allocAmount, setAllocAmount] = useState('62.50');
+  const [allocAmount, setAllocAmount] = useState('');
   const [allocCategory, setAllocCategory] = useState<InclusionLedgerEntry['entry_type']>('hub_allocation');
-  const [allocNotes, setAllocNotes] = useState('Solar backup + 4G router data bundle + offline server cache');
+  const [allocNotes, setAllocNotes] = useState('');
 
   const loadData = useCallback(async () => {
     const [entries, hubList] = await Promise.all([
@@ -332,10 +332,10 @@ export default function DigitalInclusionFundPage() {
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
-              to="/ecosystem-demo"
+              to="/admin?tab=ecosystem_hubs"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-sm transition"
             >
-              Run Guided Expo Demo
+              Manage School Hubs
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>

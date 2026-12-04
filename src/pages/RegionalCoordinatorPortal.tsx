@@ -58,25 +58,15 @@ const ACADEMY_PATHWAYS = [
   'Entrepreneurship & Digital Careers'
 ];
 
-interface ScopeActor {
-  id: string;
-  label: string;
-  level: RegionalScopeLevel;
-  province?: string;
-  district?: string;
-  hubId?: string;
-}
-
-const DEMO_ACTORS: ScopeActor[] = [
-  { id: 'national', label: 'National Administrator (All Zimbabwe)', level: 'national' },
-  { id: 'prov-mw', label: 'Provincial Coordinator — Mashonaland West', level: 'provincial', province: 'Mashonaland West' },
-  { id: 'dist-mkd', label: 'District Coordinator — Makonde (Mash West)', level: 'district', province: 'Mashonaland West', district: 'Makonde' },
-  { id: 'patron-chiedza', label: 'School Patron — Chiedza Rural Hub', level: 'school_patron', province: 'Mashonaland West', district: 'Makonde', hubId: 'sample-hub-makonde-01' }
-];
-
 export default function RegionalCoordinatorPortal() {
-  const { profile } = useAuth();
-  const [activeActorId, setActiveActorId] = useState<string>('prov-mw');
+  const { user, profile } = useAuth();
+  const normalizedRole = String(profile?.role || user?.user_metadata?.role || '').toLowerCase().trim();
+  const isMasterAdmin =
+    normalizedRole === 'admin' ||
+    user?.email === 'manongwasimbarashe394@gmail.com' ||
+    user?.email === 'goyaracorp@gmail.com';
+
+  const [selectedProvinceFilter, setSelectedProvinceFilter] = useState<string>('All');
   const [hubs, setHubs] = useState<SchoolDigitalHub[]>([]);
   const [students, setStudents] = useState<HubStudentEnrolment[]>([]);
   const [tasks, setTasks] = useState<RegionalTaskItem[]>([]);
@@ -86,17 +76,46 @@ export default function RegionalCoordinatorPortal() {
   const [title, setTitle] = useState('');
   const [taskType, setTaskType] = useState<RegionalTaskItem['task_type']>('learning_challenge');
   const [pathway, setPathway] = useState(ACADEMY_PATHWAYS[2]);
-  const [targetProvince, setTargetProvince] = useState('Mashonaland West');
-  const [targetDistrict, setTargetDistrict] = useState('Makonde');
+  const [targetProvince, setTargetProvince] = useState(profile?.province || 'Harare');
+  const [targetDistrict, setTargetDistrict] = useState(profile?.district || '');
   const [targetHubId, setTargetHubId] = useState('');
-  const [deadline, setDeadline] = useState('2026-12-28');
+  const [deadline, setDeadline] = useState('');
   const [description, setDescription] = useState('');
   const [statusNotice, setStatusNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const actor = useMemo(
-    () => DEMO_ACTORS.find(a => a.id === activeActorId) || DEMO_ACTORS[0],
-    [activeActorId]
-  );
+  const actor = useMemo(() => {
+    if (isMasterAdmin) {
+      return {
+        label:
+          selectedProvinceFilter === 'All'
+            ? 'Master Admin — National Scope (All Zimbabwe)'
+            : `Master Admin — Filtered to ${selectedProvinceFilter}`,
+        level: 'national' as RegionalScopeLevel,
+        province: selectedProvinceFilter === 'All' ? undefined : selectedProvinceFilter
+      };
+    }
+    if (normalizedRole === 'district_coordinator') {
+      return {
+        label: `District Coordinator — ${profile?.district || 'Assigned District'} (${profile?.province || 'Province'})`,
+        level: 'district' as RegionalScopeLevel,
+        province: profile?.province || undefined,
+        district: profile?.district || undefined
+      };
+    }
+    if (normalizedRole === 'school_patron') {
+      return {
+        label: `School Patron — ${profile?.school_institution || 'Assigned Hub'}`,
+        level: 'school_patron' as RegionalScopeLevel,
+        province: profile?.province || undefined,
+        district: profile?.district || undefined
+      };
+    }
+    return {
+      label: `Regional Coordinator — ${profile?.province || 'Assigned Province'}`,
+      level: 'provincial' as RegionalScopeLevel,
+      province: profile?.province || undefined
+    };
+  }, [isMasterAdmin, normalizedRole, profile?.province, profile?.district, profile?.school_institution, selectedProvinceFilter]);
 
   const loadData = useCallback(async () => {
     const [hubList, studentList, taskList, subList] = await Promise.all([
@@ -118,14 +137,17 @@ export default function RegionalCoordinatorPortal() {
   // Hubs visible within the active actor's geographic boundary
   const scopedHubs = useMemo(
     () =>
-      hubs.filter(h =>
-        canCoordinatorManageTarget(actor, {
+      hubs.filter(h => {
+        if (isMasterAdmin && selectedProvinceFilter !== 'All' && h.province !== selectedProvinceFilter) {
+          return false;
+        }
+        return canCoordinatorManageTarget(actor, {
           province: h.province,
           district: h.district,
           hubId: h.id
-        })
-      ),
-    [hubs, actor]
+        });
+      }),
+    [hubs, actor, isMasterAdmin, selectedProvinceFilter]
   );
 
   const scopedHubIds = useMemo(() => new Set(scopedHubs.map(h => h.id)), [scopedHubs]);
@@ -140,9 +162,6 @@ export default function RegionalCoordinatorPortal() {
     [submissions, scopedHubIds]
   );
 
-  // Separate Verified vs Sample metrics transparently
-  const verifiedHubCount = scopedHubs.filter(h => !h.is_sample_data).length;
-  const sampleHubCount = scopedHubs.filter(h => h.is_sample_data).length;
   const totalComputers = scopedHubs.reduce((sum, h) => sum + (h.computers_deployed || 0), 0);
   const activeStudentsCount = scopedStudents.filter(s => Boolean(s.last_login_at)).length;
   const girlsCount = scopedStudents.filter(s => s.gender === 'girl').length;
@@ -255,7 +274,7 @@ export default function RegionalCoordinatorPortal() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 space-y-8">
-        {/* Role Scope Selector Bar */}
+        {/* Role Scope & Province Filter Bar */}
         <div className="bg-white rounded-2xl shadow-md border border-slate-200 p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
@@ -265,39 +284,32 @@ export default function RegionalCoordinatorPortal() {
               <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Active Governance Scope</div>
               <div className="text-sm font-black text-slate-900">{actor.label}</div>
               <p className="text-xs text-slate-500">
-                Try switching roles to test real permission boundary enforcement across provinces and districts.
+                Geographic permissions are enforced automatically based on your verified role and assigned province/district.
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {DEMO_ACTORS.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setActiveActorId(item.id);
-                  if (item.province) setTargetProvince(item.province);
-                  if (item.district) setTargetDistrict(item.district);
+          {isMasterAdmin && (
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-bold text-slate-600">Province Filter:</label>
+              <select
+                value={selectedProvinceFilter}
+                onChange={e => {
+                  const val = e.target.value;
+                  setSelectedProvinceFilter(val);
+                  if (val !== 'All') setTargetProvince(val);
                 }}
-                className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
-                  activeActorId === item.id
-                    ? 'bg-[#04183B] text-white border-[#04183B] shadow-sm'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
+                className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-800"
               >
-                {item.level === 'national'
-                  ? 'National'
-                  : item.level === 'provincial'
-                  ? 'Provincial (Mash West)'
-                  : item.level === 'district'
-                  ? 'District (Makonde)'
-                  : 'Patron (Chiedza)'}
-              </button>
-            ))}
-          </div>
+                <option value="All">All Provinces (National)</option>
+                {ZIMBABWE_PROVINCES.map(p => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
-        {/* Multi-tier Analytics (Verified vs Sample clearly labeled) */}
+        {/* Multi-tier Live Analytics */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white rounded-2xl border border-slate-200 p-5">
             <div className="flex items-center justify-between text-slate-500 text-xs font-bold uppercase">
@@ -306,8 +318,7 @@ export default function RegionalCoordinatorPortal() {
             </div>
             <div className="mt-2 text-3xl font-black text-slate-900">{scopedHubs.length}</div>
             <div className="mt-1 text-xs text-slate-600">
-              <span className="font-bold text-emerald-700">{verifiedHubCount} verified</span> ·{' '}
-              <span className="font-bold text-amber-700">{sampleHubCount} sample demo</span>
+              Registered school digital hubs
             </div>
           </div>
 

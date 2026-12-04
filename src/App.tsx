@@ -49,7 +49,6 @@ import RegionalCoordinatorPortal from './pages/RegionalCoordinatorPortal';
 import DigitalInclusionFundPage from './pages/DigitalInclusionFundPage';
 import OrganisationPortal from './pages/OrganisationPortal';
 import TalentPassportPage from './pages/TalentPassportPage';
-import YariaDemoJourneyPage from './pages/YariaDemoJourneyPage';
 import { PortalProvider } from './context/PortalContext';
 import FriendlyPlatformGuide from './components/FriendlyPlatformGuide';
 
@@ -216,6 +215,8 @@ const AppContent = () => {
 
             {/* Public Events & Bootcamps */}
             <Route path="/events" element={<Events />} />
+            <Route path="/events/econet-enovate-expo" element={<EconetEnovateExpo />} />
+            <Route path="/events/econet-expo" element={<EconetEnovateExpo />} />
             <Route path="/econet-expo" element={<EconetEnovateExpo />} />
             <Route path="/enovate-expo" element={<EconetEnovateExpo />} />
             <Route path="/econet-enovate" element={<EconetEnovateExpo />} />
@@ -235,8 +236,8 @@ const AppContent = () => {
             <Route path="/organizations" element={<OrganisationPortal />} />
             <Route path="/talent-passport" element={<TalentPassportPage />} />
             <Route path="/caimex" element={<TalentPassportPage />} />
-            <Route path="/ecosystem-demo" element={<YariaDemoJourneyPage />} />
-            <Route path="/yaria-demo" element={<YariaDemoJourneyPage />} />
+            <Route path="/ecosystem-demo" element={<Navigate to="/admin" replace />} />
+            <Route path="/yaria-demo" element={<Navigate to="/admin" replace />} />
             <Route path="/impact" element={<Impact />} />
             <Route path="/impact-gallery" element={<ImpactGalleryPage />} />
             <Route path="/impact-galleries" element={<ImpactGalleryPage />} />

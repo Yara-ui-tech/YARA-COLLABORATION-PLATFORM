@@ -79,9 +79,9 @@ export default function SchoolDigitalHubPortal() {
 
   // Shared-Computer Student Auth State
   const [loginMethod, setLoginMethod] = useState<'pin' | 'qr'>('pin');
-  const [studentNumberInput, setStudentNumberInput] = useState('YARIA-STU-001');
-  const [pinInput, setPinInput] = useState('2026');
-  const [qrInput, setQrInput] = useState('hubqr_sample_rumbidzai_001');
+  const [studentNumberInput, setStudentNumberInput] = useState('');
+  const [pinInput, setPinInput] = useState('');
+  const [qrInput, setQrInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [activeStudent, setActiveStudent] = useState<HubStudentEnrolment | null>(null);
   const [inactivitySecondsLeft, setInactivitySecondsLeft] = useState(INACTIVITY_LIMIT_SECONDS);
@@ -105,8 +105,8 @@ export default function SchoolDigitalHubPortal() {
   const [newDeviceModel, setNewDeviceModel] = useState('');
 
   const [newHubName, setNewHubName] = useState('');
-  const [newHubProvince, setNewHubProvince] = useState('Mashonaland West');
-  const [newHubDistrict, setNewHubDistrict] = useState('Makonde');
+  const [newHubProvince, setNewHubProvince] = useState('Harare');
+  const [newHubDistrict, setNewHubDistrict] = useState('');
   const [newHubTier, setNewHubTier] = useState<10 | 15 | 20>(15);
   const [newHubPatron, setNewHubPatron] = useState('');
 

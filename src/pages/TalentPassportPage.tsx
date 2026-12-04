@@ -95,15 +95,11 @@ export default function TalentPassportPage() {
         courseList = await fetchCoursesFromDatabase();
       } catch {}
     }
-    const grounded =
-      courseList.length > 0
-        ? courseList.slice(0, 12).map(c => ({ id: c.id, title: c.title, category: c.category }))
-        : [
-            { id: 'academy-digital-literacy', title: 'YARIA Digital Literacy & Computer Foundations', category: 'Digital Literacy' },
-            { id: 'academy-python-coding', title: 'Python & Web Development Pathway', category: 'Coding' },
-            { id: 'academy-robotics-iot', title: 'Robotics, Arduino, ESP32 & IoT Engineering', category: 'Robotics & IoT' },
-            { id: 'academy-ai-data', title: 'Artificial Intelligence & Data Literacy for Youth', category: 'AI & Data' }
-          ];
+    const grounded = courseList.slice(0, 12).map(c => ({
+      id: c.id,
+      title: c.title,
+      category: c.category
+    }));
     setCourses(grounded);
   }, []);
 
@@ -112,7 +108,7 @@ export default function TalentPassportPage() {
   }, [loadPassportData]);
 
   const memberSkills = React.useMemo(() => {
-    const base = Array.isArray(profile?.skills) ? profile.skills : ['Digital Literacy', 'Robotics', 'Python'];
+    const base = Array.isArray(profile?.skills) ? profile.skills : [];
     const extra = customSkillsInput
       .split(',')
       .map(s => s.trim())

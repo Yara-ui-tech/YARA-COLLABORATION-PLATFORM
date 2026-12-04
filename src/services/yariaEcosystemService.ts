@@ -97,8 +97,28 @@ export function canCoordinatorManageTarget(
 }
 
 // ============================================================================
-// SYNTHETIC DEMO SEEDING (CLEARLY LABELED AS SAMPLE / SANDBOX DATA)
+// CLEAN STORAGE PURGE (REMOVES ANY LEGACY SAMPLE / MOCK DATA AUTOMATICALLY)
 // ============================================================================
+
+const SAMPLE_ID_PREFIXES = ['sample-', 'dev-sample-', 'stu-sample-', 'task-sample-', 'org-sample-', 'opp-sample-'];
+
+function isMockRecord(item: any): boolean {
+  if (!item || typeof item !== 'object') return false;
+  if (item.is_sample_data === true) return true;
+  const id = String(item.id || '');
+  if (SAMPLE_ID_PREFIXES.some(p => id.startsWith(p))) return true;
+  return false;
+}
+
+function readCleanLS<T>(key: string): T[] {
+  const raw = readLS<T[]>(key, []);
+  if (!Array.isArray(raw)) return [];
+  const cleaned = raw.filter(item => !isMockRecord(item));
+  if (cleaned.length !== raw.length) {
+    writeLS(key, cleaned);
+  }
+  return cleaned;
+}
 
 export async function ensureSyntheticDemoSeed(): Promise<{
   hubs: SchoolDigitalHub[];
@@ -107,257 +127,14 @@ export async function ensureSyntheticDemoSeed(): Promise<{
   orgs: OrganisationRecord[];
   opportunities: YouthOpportunityRecord[];
 }> {
-  let hubs = readLS<SchoolDigitalHub[]>(LS_HUBS, []);
-  if (hubs.length === 0) {
-    hubs = [
-      {
-        id: 'sample-hub-makonde-01',
-        hub_code: 'HUB-MW-MKD-01',
-        school_name: 'Chiedza Rural Secondary School (Sample Hub)',
-        province: 'Mashonaland West',
-        district: 'Makonde',
-        ward: 'Ward 8',
-        patron_name: 'Mr. T. Moyo (School Patron)',
-        patron_contact: '+263 77 000 0001',
-        computer_tier: 15,
-        computers_deployed: 15,
-        has_router: true,
-        has_power_backup: true,
-        has_local_cache_server: true,
-        connectivity_status: 'intermittent',
-        is_underserved: true,
-        adopted_by_sponsor: 'YARIA Digital Inclusion Fund (Sample)',
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'sample-hub-binga-02',
-        hub_code: 'HUB-MN-BNG-02',
-        school_name: 'Binga Community Innovation Lab (Sample Hub)',
-        province: 'Matabeleland North',
-        district: 'Binga',
-        ward: 'Ward 4',
-        patron_name: 'Ms. N. Sibanda (School Patron)',
-        patron_contact: '+263 77 000 0002',
-        computer_tier: 10,
-        computers_deployed: 10,
-        has_router: true,
-        has_power_backup: true,
-        has_local_cache_server: true,
-        connectivity_status: 'offline',
-        is_underserved: true,
-        adopted_by_sponsor: null,
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      }
-    ];
-    writeLS(LS_HUBS, hubs);
-  }
-
-  let devices = readLS<HubDeviceAsset[]>(LS_DEVICES, []);
-  if (devices.length === 0) {
-    devices = [
-      {
-        id: 'dev-sample-1',
-        hub_id: hubs[0].id,
-        asset_tag: 'YARIA-PC-001',
-        device_type: 'desktop',
-        model_name: 'HP ProDesk Edu Workstation',
-        status: 'operational',
-        last_maintenance_at: new Date().toISOString().split('T')[0],
-        maintenance_notes: 'Ubuntu + Offline YARIA Academy Cache installed'
-      },
-      {
-        id: 'dev-sample-2',
-        hub_id: hubs[0].id,
-        asset_tag: 'YARIA-RTR-001',
-        device_type: 'router',
-        model_name: '4G LTE Dual-SIM Hub Router',
-        status: 'operational',
-        last_maintenance_at: new Date().toISOString().split('T')[0],
-        maintenance_notes: 'Connected with solar battery backup'
-      },
-      {
-        id: 'dev-sample-3',
-        hub_id: hubs[0].id,
-        asset_tag: 'YARIA-SOL-001',
-        device_type: 'solar_inverter',
-        model_name: '5kVA Hybrid Solar Backup',
-        status: 'operational',
-        last_maintenance_at: new Date().toISOString().split('T')[0],
-        maintenance_notes: 'Full off-grid lab uptime verified'
-      },
-      {
-        id: 'dev-sample-4',
-        hub_id: hubs[0].id,
-        asset_tag: 'YARIA-KIT-004',
-        device_type: 'robotics_kit',
-        model_name: 'ESP32 Smart Irrigation Kit',
-        status: 'maintenance',
-        last_maintenance_at: new Date().toISOString().split('T')[0],
-        maintenance_notes: 'Replacing soil moisture sensor probe'
-      }
-    ];
-    writeLS(LS_DEVICES, devices);
-  }
-
-  let students = readLS<HubStudentEnrolment[]>(LS_STUDENTS, []);
-  if (students.length === 0) {
-    const samplePinHash = await hashStudentPin('YARIA-STU-001', '2026');
-    const samplePinHash2 = await hashStudentPin('YARIA-STU-002', '2026');
-    students = [
-      {
-        id: 'stu-sample-1',
-        hub_id: hubs[0].id,
-        student_number: 'YARIA-STU-001',
-        full_name: 'Rumbidzai Chikwanda (Sample Rural Student)',
-        grade_or_form: 'Form 3',
-        gender: 'girl',
-        pin_hash: samplePinHash,
-        qr_access_token: 'hubqr_sample_rumbidzai_001',
-        parent_consent_approved: true,
-        is_sponsored_free: true,
-        is_active: true,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'stu-sample-2',
-        hub_id: hubs[0].id,
-        student_number: 'YARIA-STU-002',
-        full_name: 'Tinashe Mupfumi (Sample Rural Student)',
-        grade_or_form: 'Form 4',
-        gender: 'boy',
-        pin_hash: samplePinHash2,
-        qr_access_token: 'hubqr_sample_tinashe_002',
-        parent_consent_approved: true,
-        is_sponsored_free: true,
-        is_active: true,
-        created_at: new Date().toISOString()
-      }
-    ];
-    writeLS(LS_STUDENTS, students);
-  }
-
-  let tasks = readLS<RegionalTaskItem[]>(LS_TASKS, []);
-  if (tasks.length === 0) {
-    tasks = [
-      {
-        id: 'task-sample-smart-agri',
-        title: 'Smart Solar Irrigation Sensor Challenge (Sample)',
-        task_type: 'learning_challenge',
-        description:
-          'Design a low-cost soil moisture logic flow using ESP32/Arduino sensors that helps smallholder farmers save water. Works fully offline on your school lab computer.',
-        pathway: 'Robotics, Electronics & IoT',
-        published_by_level: 'provincial',
-        published_by_name: 'Mashonaland West Provincial Coordinator (Sample)',
-        target_province: 'Mashonaland West',
-        target_district: 'Makonde',
-        target_hub_id: hubs[0].id,
-        deadline: '2026-12-20',
-        status: 'distributed',
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'task-sample-web-basics',
-        title: 'Community Problem-Solving Web Page (Sample)',
-        task_type: 'task',
-        description:
-          'Build a clean single-page HTML/CSS noticeboard for your school or village health clinic. Submit your project summary offline or online.',
-        pathway: 'Coding & Web Development',
-        published_by_level: 'national',
-        published_by_name: 'YARIA National Directorate (Sample)',
-        target_province: 'National',
-        deadline: '2026-12-28',
-        status: 'published',
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      }
-    ];
-    writeLS(LS_TASKS, tasks);
-  }
-
-  let orgs = readLS<OrganisationRecord[]>(LS_ORGS, []);
-  if (orgs.length === 0) {
-    orgs = [
-      {
-        id: 'org-sample-1',
-        name: 'Harare Urban STEM Academy (Sample Paying School)',
-        org_type: 'school',
-        province: 'Harare',
-        website: 'https://www.yaria.tech',
-        verified: true,
-        adopted_hub_id: hubs[0].id,
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'org-sample-2',
-        name: 'ZimTech Innovations Ltd (Sample Employer & Sponsor)',
-        org_type: 'employer',
-        province: 'Harare',
-        website: 'https://www.yaria.tech/partners',
-        verified: true,
-        adopted_hub_id: null,
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      }
-    ];
-    writeLS(LS_ORGS, orgs);
-  }
-
-  let opportunities = readLS<YouthOpportunityRecord[]>(LS_OPPS, []);
-  if (opportunities.length === 0) {
-    opportunities = [
-      {
-        id: 'opp-sample-1',
-        organisation_id: orgs[1].id,
-        organisation_name: orgs[1].name,
-        title: 'Junior Embedded Systems & IoT Internship (Sample)',
-        opportunity_type: 'internship',
-        required_skills: ['Arduino', 'ESP32', 'C++', 'Sensors', 'Robotics'],
-        province: 'Harare',
-        deadline: '2027-01-31',
-        description: '3-month paid engineering attachment for YARIA learners with verified embedded systems projects.',
-        apply_url: '/talent-passport',
-        is_active: true,
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'opp-sample-2',
-        organisation_id: orgs[0].id,
-        organisation_name: 'YARIA National Digital Inclusion Programme',
-        title: 'Rural Robotics & Coding Full Scholarship (Sample)',
-        opportunity_type: 'scholarship',
-        required_skills: ['Digital Literacy', 'Python', 'Problem Solving'],
-        province: 'National',
-        deadline: '2027-02-15',
-        description: '100% sponsored access to YARIA Digital Academy pathways, mentorship, and competition kits for underserved rural students.',
-        apply_url: '/inclusion-fund',
-        is_active: true,
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      },
-      {
-        id: 'opp-sample-3',
-        organisation_name: 'YARA National Championship Committee',
-        title: 'National Youth AI & Robotics Innovation Challenge 2026',
-        opportunity_type: 'hackathon',
-        required_skills: ['Python', 'AI', 'Web Development', 'Robotics'],
-        province: 'National',
-        deadline: '2026-12-30',
-        description: 'Form a 50/50 gender-balanced innovation team and build practical hardware or software solutions for Zimbabwean communities.',
-        apply_url: '/competitions',
-        is_active: true,
-        is_sample_data: true,
-        created_at: new Date().toISOString()
-      }
-    ];
-    writeLS(LS_OPPS, opportunities);
-  }
-
-  return { hubs, students, tasks, orgs, opportunities };
+  // Mock/sample seeding intentionally disabled — return only real persisted records.
+  return {
+    hubs: readCleanLS<SchoolDigitalHub>(LS_HUBS),
+    students: readCleanLS<HubStudentEnrolment>(LS_STUDENTS),
+    tasks: readCleanLS<RegionalTaskItem>(LS_TASKS),
+    orgs: readCleanLS<OrganisationRecord>(LS_ORGS),
+    opportunities: readCleanLS<YouthOpportunityRecord>(LS_OPPS)
+  };
 }
 
 // ============================================================================
@@ -365,13 +142,12 @@ export async function ensureSyntheticDemoSeed(): Promise<{
 // ============================================================================
 
 export async function listSchoolDigitalHubs(): Promise<SchoolDigitalHub[]> {
-  await ensureSyntheticDemoSeed();
   let dbHubs: SchoolDigitalHub[] = [];
   try {
     const { data, error } = await supabase.from('school_digital_hubs').select('*').order('created_at', { ascending: false });
-    if (!error && Array.isArray(data)) dbHubs = data as SchoolDigitalHub[];
+    if (!error && Array.isArray(data)) dbHubs = (data as SchoolDigitalHub[]).filter(h => !isMockRecord(h));
   } catch {}
-  const local = readLS<SchoolDigitalHub[]>(LS_HUBS, []);
+  const local = readCleanLS<SchoolDigitalHub>(LS_HUBS);
   const ids = new Set(dbHubs.map(h => h.id));
   return [...dbHubs, ...local.filter(l => !ids.has(l.id))];
 }
@@ -392,8 +168,7 @@ export async function saveSchoolDigitalHub(hub: Omit<SchoolDigitalHub, 'id' | 'c
 }
 
 export async function listHubDevices(hubId?: string): Promise<HubDeviceAsset[]> {
-  await ensureSyntheticDemoSeed();
-  const local = readLS<HubDeviceAsset[]>(LS_DEVICES, []);
+  const local = readCleanLS<HubDeviceAsset>(LS_DEVICES);
   return hubId ? local.filter(d => d.hub_id === hubId) : local;
 }
 
@@ -408,8 +183,7 @@ export async function saveHubDevice(device: Omit<HubDeviceAsset, 'id'> & { id?: 
 }
 
 export async function listHubStudents(hubId?: string): Promise<HubStudentEnrolment[]> {
-  await ensureSyntheticDemoSeed();
-  const local = readLS<HubStudentEnrolment[]>(LS_STUDENTS, []);
+  const local = readCleanLS<HubStudentEnrolment>(LS_STUDENTS);
   return hubId ? local.filter(s => s.hub_id === hubId) : local;
 }
 
@@ -514,13 +288,12 @@ export async function createHubLabSession(session: Omit<HubLabSession, 'id'>): P
 // ============================================================================
 
 export async function listRegionalTasks(): Promise<RegionalTaskItem[]> {
-  await ensureSyntheticDemoSeed();
   let dbTasks: RegionalTaskItem[] = [];
   try {
     const { data, error } = await supabase.from('regional_tasks').select('*').order('created_at', { ascending: false });
-    if (!error && Array.isArray(data)) dbTasks = data as RegionalTaskItem[];
+    if (!error && Array.isArray(data)) dbTasks = (data as RegionalTaskItem[]).filter(t => !isMockRecord(t));
   } catch {}
-  const local = readLS<RegionalTaskItem[]>(LS_TASKS, []);
+  const local = readCleanLS<RegionalTaskItem>(LS_TASKS);
   const ids = new Set(dbTasks.map(t => t.id));
   return [...dbTasks, ...local.filter(l => !ids.has(l.id))];
 }
@@ -727,9 +500,14 @@ export async function approveInclusionLedgerEntry(
 // ============================================================================
 
 export async function listOrganisations(): Promise<OrganisationRecord[]> {
-  await ensureSyntheticDemoSeed();
-  const local = readLS<OrganisationRecord[]>(LS_ORGS, []);
-  return local;
+  let dbOrgs: OrganisationRecord[] = [];
+  try {
+    const { data, error } = await supabase.from('organisations').select('*').order('created_at', { ascending: false });
+    if (!error && Array.isArray(data)) dbOrgs = (data as OrganisationRecord[]).filter(o => !isMockRecord(o));
+  } catch {}
+  const local = readCleanLS<OrganisationRecord>(LS_ORGS);
+  const ids = new Set(dbOrgs.map(o => o.id));
+  return [...dbOrgs, ...local.filter(l => !ids.has(l.id))];
 }
 
 export async function registerOrganisation(
@@ -750,7 +528,6 @@ export async function registerOrganisation(
 }
 
 export async function listYouthOpportunities(): Promise<YouthOpportunityRecord[]> {
-  await ensureSyntheticDemoSeed();
   let dbOpps: YouthOpportunityRecord[] = [];
   try {
     const { data, error } = await supabase
@@ -758,9 +535,9 @@ export async function listYouthOpportunities(): Promise<YouthOpportunityRecord[]
       .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: false });
-    if (!error && Array.isArray(data)) dbOpps = data as YouthOpportunityRecord[];
+    if (!error && Array.isArray(data)) dbOpps = (data as YouthOpportunityRecord[]).filter(o => !isMockRecord(o));
   } catch {}
-  const local = readLS<YouthOpportunityRecord[]>(LS_OPPS, []);
+  const local = readCleanLS<YouthOpportunityRecord>(LS_OPPS);
   const ids = new Set(dbOpps.map(o => o.id));
   return [...dbOpps, ...local.filter(l => !ids.has(l.id))];
 }
