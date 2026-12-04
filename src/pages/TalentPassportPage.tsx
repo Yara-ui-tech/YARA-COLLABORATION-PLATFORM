@@ -29,6 +29,7 @@ import {
   requestCaimexGuidance
 } from '../services/yariaEcosystemService';
 import { fetchCoursesFromDatabase, getAllCourses } from '../services/unifiedCourseService';
+import { ASSETS } from '../constants/assets';
 
 const CAIMEX_FEATURES: Array<{
   id: CaimexRequestPayload['feature'];
@@ -200,7 +201,20 @@ export default function TalentPassportPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Talent Passport Summary */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div className="relative h-44 overflow-hidden">
+              <img
+                src={ASSETS.YARIA_ECOSYSTEM.YOUTH_ROBOTICS_TEAM}
+                alt="YARIA youth innovators collaborating on a robotics rover"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#04183B]/85 via-[#04183B]/20 to-transparent flex items-end p-4">
+                <span className="text-xs font-bold text-cyan-200">
+                  Hands-on Robotics, Coding &amp; Verified Skills Portfolio
+                </span>
+              </div>
+            </div>
+            <div className="p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="text-[11px] font-black uppercase tracking-wider text-indigo-600">
@@ -275,6 +289,7 @@ export default function TalentPassportPage() {
                 <Cpu className="w-3.5 h-3.5" />
                 School Lab Portal
               </Link>
+            </div>
             </div>
           </div>
 

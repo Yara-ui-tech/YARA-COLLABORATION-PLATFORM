@@ -24,6 +24,7 @@ import {
   publishYouthOpportunity,
   registerOrganisation
 } from '../services/yariaEcosystemService';
+import { ASSETS } from '../constants/assets';
 
 export default function OrganisationPortal() {
   const [orgs, setOrgs] = useState<OrganisationRecord[]>([]);
@@ -249,6 +250,28 @@ export default function OrganisationPortal() {
             <div className="flex items-center gap-2 mb-4">
               <Building2 className="w-5 h-5 text-blue-700" />
               <h2 className="text-lg font-black text-slate-900">Register Organisation & Adopt a Rural Hub</h2>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <div className="relative h-28 rounded-xl overflow-hidden border border-slate-200">
+                <img
+                  src={ASSETS.YARIA_ECOSYSTEM.FULL_SCHOOL_LAB}
+                  alt="Adopt-a-School rural digital hub"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent flex items-end p-2">
+                  <span className="text-[11px] font-bold text-white">Adopt-a-School Computer Hub</span>
+                </div>
+              </div>
+              <div className="relative h-28 rounded-xl overflow-hidden border border-slate-200">
+                <img
+                  src={ASSETS.YARIA_ECOSYSTEM.YOUTH_ROBOTICS_TEAM}
+                  alt="Youth robotics innovators"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent flex items-end p-2">
+                  <span className="text-[11px] font-bold text-white">Discover Verified Youth Talent</span>
+                </div>
+              </div>
             </div>
             <form onSubmit={handleRegisterOrg} className="space-y-3.5">
               <div>

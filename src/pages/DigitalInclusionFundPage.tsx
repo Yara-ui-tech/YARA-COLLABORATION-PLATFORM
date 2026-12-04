@@ -25,6 +25,7 @@ import {
 } from '../services/yariaEcosystemService';
 import { useAuth } from '../components/AuthContext';
 import { confirmAction } from '../lib/confirmAction';
+import { ASSETS } from '../constants/assets';
 
 const PAID_COMMERCIAL_OFFERINGS = [
   {
@@ -392,6 +393,42 @@ export default function DigitalInclusionFundPage() {
             <div className="mt-2 text-3xl font-black text-slate-900">{summary.pendingApprovalsCount}</div>
             <div className="mt-1 text-xs text-slate-500">Pending admin approval · Publicly privacy-safe</div>
           </div>
+        </div>
+
+        {/* Visual Impact Strip: What the Cross-Subsidy Fund Equips */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.SOLAR_DIGITAL_HUB,
+              label: 'Solar-Powered Rural Hubs',
+              sub: 'Off-grid power backup keeping school labs online all week.'
+            },
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.RURAL_STUDENT_LAPTOP,
+              label: 'Free Underserved Access',
+              sub: 'Sponsored learning access with zero fees for rural youth.'
+            },
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.GIRLS_COMPUTER_LAB,
+              label: 'Girls in Digital & STEM',
+              sub: 'Equitable computer literacy and coding labs from primary age.'
+            },
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.FULL_SCHOOL_LAB,
+              label: '10 / 15 / 20-PC School Labs',
+              sub: 'Adopt-a-School hubs equipped with routers, PCs & patron training.'
+            }
+          ].map(item => (
+            <div key={item.label} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="h-36 overflow-hidden">
+                <img src={item.img} alt={item.label} className="w-full h-full object-cover" />
+              </div>
+              <div className="p-3.5">
+                <div className="text-xs font-black text-slate-900">{item.label}</div>
+                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{item.sub}</p>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

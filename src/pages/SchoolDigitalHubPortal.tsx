@@ -53,6 +53,7 @@ import {
   getPendingOfflineSubmissions,
   OfflineLearningPack
 } from '../services/offlineSyncService';
+import { ASSETS } from '../constants/assets';
 
 const INACTIVITY_LIMIT_SECONDS = 300; // 5-minute shared-computer auto-logout
 
@@ -377,6 +378,50 @@ export default function SchoolDigitalHubPortal() {
             </button>
           </div>
         </header>
+
+        {/* VISUAL SHOWCASE: REAL RURAL DIGITAL HUB MODEL */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.SOLAR_DIGITAL_HUB,
+              badge: 'Solar-Powered & Offline-Capable',
+              title: 'Off-Grid Rural Computer Labs',
+              caption: '10, 15, or 20 workstations backed by hybrid solar power and local offline lesson caches.'
+            },
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.PATRON_MENTORING,
+              badge: 'Patron-Supervised Access',
+              title: 'Guided 1-on-1 School Lab Mentorship',
+              caption: 'School patrons manage attendance, reset forgotten PINs, and coach learners hands-on.'
+            },
+            {
+              img: ASSETS.YARIA_ECOSYSTEM.SHARED_PC_SECONDARY,
+              badge: 'Shared-PC Security',
+              title: 'Zero Smartphone or Data Needed',
+              caption: 'Learners log in via Student Number + PIN or School QR pass with 5-minute auto-logout.'
+            }
+          ].map(card => (
+            <div
+              key={card.title}
+              className="rounded-2xl overflow-hidden bg-slate-900/90 border border-blue-500/25 shadow-lg group"
+            >
+              <div className="relative h-44 overflow-hidden">
+                <img
+                  src={card.img}
+                  alt={card.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#04183B]/85 backdrop-blur-sm border border-cyan-400/30 text-cyan-200 text-[10px] font-black uppercase tracking-wider">
+                  {card.badge}
+                </span>
+              </div>
+              <div className="p-4 space-y-1">
+                <h3 className="text-sm font-black text-white">{card.title}</h3>
+                <p className="text-xs text-blue-200/80 leading-relaxed">{card.caption}</p>
+              </div>
+            </div>
+          ))}
+        </section>
 
         {/* MODE SWITCHER & HUB SELECTOR */}
         <div className="flex flex-wrap items-center justify-between gap-3">

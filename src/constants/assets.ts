@@ -50,7 +50,27 @@ export const ASSETS = {
     '/assets/academy-kabidza-banner.jpg',
     '/assets/academy-hall-assembly.jpg',
     '/assets/academy-assembly-blue-3.jpg',
+    '/images/yaria-solar-digital-hub.jpg',
+    '/images/yaria-hub-patron-mentoring.jpg',
+    '/images/yaria-youth-robotics-team.jpg',
+    '/images/yaria-kids-block-coding-lab.jpg',
+    '/images/yaria-shared-pc-lab-secondary.jpg',
+    '/images/yaria-girls-computer-lab.jpg',
+    '/images/yaria-rural-student-laptop.jpg',
+    '/images/yaria-full-school-computer-lab.jpg',
   ],
+
+  // YARIA Digital Inclusion Ecosystem Photos
+  YARIA_ECOSYSTEM: {
+    PATRON_MENTORING: '/images/yaria-hub-patron-mentoring.jpg',
+    YOUTH_ROBOTICS_TEAM: '/images/yaria-youth-robotics-team.jpg',
+    KIDS_BLOCK_CODING: '/images/yaria-kids-block-coding-lab.jpg',
+    SHARED_PC_SECONDARY: '/images/yaria-shared-pc-lab-secondary.jpg',
+    GIRLS_COMPUTER_LAB: '/images/yaria-girls-computer-lab.jpg',
+    RURAL_STUDENT_LAPTOP: '/images/yaria-rural-student-laptop.jpg',
+    SOLAR_DIGITAL_HUB: '/images/yaria-solar-digital-hub.jpg',
+    FULL_SCHOOL_LAB: '/images/yaria-full-school-computer-lab.jpg',
+  },
   
   // Mentors (Using default avatar to avoid AI pictures)
   MENTOR_AVATARS: [

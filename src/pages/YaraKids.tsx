@@ -10,6 +10,7 @@ import {
   Star, Volume2, RotateCcw, CheckCircle2, Award, Heart, HelpCircle, X, Sparkles
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { ASSETS } from '../constants/assets';
 
 export default function YaraKids() {
   const [activeTab, setActiveTab] = useState<'videos' | 'songs' | 'flashcards' | 'challenges'>('videos');
@@ -107,6 +108,40 @@ export default function YaraKids() {
             <div>
               <p className="text-xs font-black uppercase text-slate-400 tracking-wider">Your Star Collection</p>
               <p className="text-3xl font-black text-amber-500">{stars} Stars ⭐</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Young African Coders Showcase */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="relative rounded-3xl overflow-hidden h-52 shadow-lg border-4 border-white">
+          <img
+            src={ASSETS.YARIA_ECOSYSTEM.KIDS_BLOCK_CODING}
+            alt="Young learners building colorful block code in a school computer lab"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-indigo-950/80 via-transparent to-transparent flex items-end p-5">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">
+                Visual Block Coding
+              </span>
+              <h3 className="text-base font-black text-white mt-1">Learn Coding Like Playing Puzzles</h3>
+            </div>
+          </div>
+        </div>
+        <div className="relative rounded-3xl overflow-hidden h-52 shadow-lg border-4 border-white">
+          <img
+            src={ASSETS.YARIA_ECOSYSTEM.GIRLS_COMPUTER_LAB}
+            alt="Primary school girls learning digital skills on desktop computers"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-pink-950/80 via-transparent to-transparent flex items-end p-5">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-300 text-slate-950">
+                Early Digital Confidence
+              </span>
+              <h3 className="text-base font-black text-white mt-1">Every Child Belongs in Tech</h3>
             </div>
           </div>
         </div>

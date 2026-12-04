@@ -34,6 +34,7 @@ import {
   publishRegionalTask
 } from '../services/yariaEcosystemService';
 import { useAuth } from '../components/AuthContext';
+import { ASSETS } from '../constants/assets';
 
 const ZIMBABWE_PROVINCES = [
   'Mashonaland West',
@@ -563,8 +564,30 @@ export default function RegionalCoordinatorPortal() {
             </div>
 
             {/* Hubs Connectivity & Readiness Table */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <h2 className="text-lg font-black text-slate-900 mb-3">School Digital Hubs in Your Scope</h2>
+            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <h2 className="text-lg font-black text-slate-900">School Digital Hubs in Your Scope</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="relative rounded-xl overflow-hidden h-36 border border-slate-200">
+                  <img
+                    src={ASSETS.YARIA_ECOSYSTEM.FULL_SCHOOL_LAB}
+                    alt="Full rural school computer lab"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-3">
+                    <span className="text-xs font-bold text-white">District School Labs (10–20 Workstations)</span>
+                  </div>
+                </div>
+                <div className="relative rounded-xl overflow-hidden h-36 border border-slate-200">
+                  <img
+                    src={ASSETS.YARIA_ECOSYSTEM.PATRON_MENTORING}
+                    alt="School patron guiding student at desktop workstation"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-3">
+                    <span className="text-xs font-bold text-white">Patron-Supervised Weekly Sessions</span>
+                  </div>
+                </div>
+              </div>
               <div className="space-y-3">
                 {scopedHubs.map(hub => (
                   <div

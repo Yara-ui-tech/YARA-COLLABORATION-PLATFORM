@@ -28,6 +28,7 @@ import {
   syncPendingOfflineSubmissions
 } from '../services/yariaEcosystemService';
 import { cacheTasksForOfflineHub } from '../services/offlineSyncService';
+import { ASSETS } from '../constants/assets';
 
 interface StepLog {
   step: number;
@@ -211,6 +212,23 @@ export default function YariaDemoJourneyPage() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 space-y-6">
+        {/* Visual Story Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {[
+            { img: ASSETS.YARIA_ECOSYSTEM.SOLAR_DIGITAL_HUB, label: '1. Solar Rural Lab' },
+            { img: ASSETS.YARIA_ECOSYSTEM.PATRON_MENTORING, label: '2. Patron Coaching' },
+            { img: ASSETS.YARIA_ECOSYSTEM.SHARED_PC_SECONDARY, label: '3. Offline Shared PCs' },
+            { img: ASSETS.YARIA_ECOSYSTEM.YOUTH_ROBOTICS_TEAM, label: '4. Youth Innovators' }
+          ].map(item => (
+            <div key={item.label} className="relative h-28 rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-white">
+              <img src={item.img} alt={item.label} className="w-full h-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent flex items-end p-2.5">
+                <span className="text-[11px] font-black text-white">{item.label}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
         {summaryBanner && (
           <div className="bg-emerald-50 border border-emerald-300 text-emerald-950 rounded-2xl p-4 flex items-start gap-3 shadow-sm">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
