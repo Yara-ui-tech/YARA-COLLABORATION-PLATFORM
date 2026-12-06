@@ -38,33 +38,23 @@ const CAIMEX_FEATURES: Array<{
 }> = [
   {
     id: 'career_guidance',
-    label: 'Career Guidance',
-    placeholder: 'Ask about becoming a robotics engineer, web developer, or IoT technician in Zimbabwe...'
+    label: 'Career Advice',
+    placeholder: 'Ask how to become a robotics technician, coder, or engineer in Zimbabwe...'
   },
   {
     id: 'skills_gap',
-    label: 'Skills Gap Analysis',
-    placeholder: 'Which skills should I learn next to qualify for embedded systems or AI internships?'
+    label: 'What to Learn Next',
+    placeholder: 'Which simple skills should I learn next to grow my career?'
   },
   {
     id: 'opportunity_match',
-    label: 'Opportunity Match',
-    placeholder: 'Match my current skills with real YARIA scholarships, internships, and hackathons.'
+    label: 'Find Scholarships & Jobs',
+    placeholder: 'Show me real scholarships, internships, or competitions that fit my skills.'
   },
   {
     id: 'digital_tutor',
-    label: 'Digital Tutor',
-    placeholder: 'Explain how an ESP32 reads a soil moisture sensor step by step.'
-  },
-  {
-    id: 'assignment_help',
-    label: 'Assignment Coach',
-    placeholder: 'Help me structure my school smart-irrigation project report without writing fake results.'
-  },
-  {
-    id: 'cv_builder',
-    label: 'CV & Profile Builder',
-    placeholder: 'Draft a concise youth CV summary highlighting my YARIA robotics projects and skills.'
+    label: 'Study & Homework Help',
+    placeholder: 'Ask a simple question about coding, sensors, computers, or your school task...'
   }
 ];
 
@@ -168,11 +158,10 @@ export default function TalentPassportPage() {
               Your Potential · Your Pathway · Your Future
             </div>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
-              YARIA Youth Talent Passport & CAIMEX AI Advisor
+              My Skills Passport &amp; Career Helper
             </h1>
             <p className="text-blue-100 text-sm sm:text-base">
-              Verified digital skills, chapter identity, completed projects, and grounded AI career coaching backed
-              strictly by real YARIA Digital Academy courses and verified partner opportunities.
+              See your skills, certificates, and school projects in one place — and ask our simple Career Helper for study tips and real scholarships or internships.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -319,14 +308,14 @@ export default function TalentPassportPage() {
                 <Compass className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-lg font-black text-slate-900">CAIMEX AI Career, Skills & Study Advisor</h2>
+                <h2 className="text-lg font-black text-slate-900">Ask Your Career &amp; Study Helper</h2>
                 <p className="text-xs text-slate-500">
-                  Server-side privacy-minimized AI · Strictly grounded in real YARIA courses & opportunities
+                  Powered by CAIMEX AI · Privacy-safe and based only on real YARIA lessons &amp; opportunities
                 </p>
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 text-[11px] font-bold">
-              PII-Minimized
+              Student Safe
             </span>
           </div>
 

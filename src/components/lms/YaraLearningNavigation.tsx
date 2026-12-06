@@ -34,10 +34,9 @@ interface TabItem {
 }
 
 export const LEARNING_NAV_TABS: TabItem[] = [
-  { id: 'robotics-training', label: 'Robotics Training', icon: Bot, highlight: true },
-  { id: 'courses', label: 'Courses', icon: BookOpen },
-  { id: 'resources', label: 'Resources', icon: Package },
-  { id: 'certificates', label: 'Certificates', icon: Award },
+  { id: 'courses', label: 'Lessons & Courses', icon: BookOpen, highlight: true },
+  { id: 'resources', label: 'Study Guides', icon: Package },
+  { id: 'certificates', label: 'My Certificates', icon: Award },
   { id: 'admin-center', label: 'Admin Studio', icon: ShieldCheck, badge: 'Admin', highlight: false }
 ];
 

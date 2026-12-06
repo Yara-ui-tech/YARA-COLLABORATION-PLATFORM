@@ -559,11 +559,11 @@ export default function SchoolDigitalHubPortal() {
                   </button>
                 </form>
 
-                <div className="p-3.5 rounded-2xl bg-violet-500/10 border border-violet-400/30 text-[11px] text-violet-200">
-                  <strong>Synthetic Demo Credentials (Sample Data):</strong> Student Number{' '}
-                  <code className="font-mono text-white">YARIA-STU-001</code>, PIN{' '}
-                  <code className="font-mono text-white">2026</code> (or QR Pass{' '}
-                  <code className="font-mono text-white">hubqr_sample_rumbidzai_001</code>). Forgot PIN? Switch to the School Patron Console for Patron-assisted PIN reset.
+                <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-400/30 text-xs text-blue-100 space-y-1.5 leading-relaxed">
+                  <strong className="text-cyan-300 block">How to Sign In (3 Easy Steps):</strong>
+                  <p>1. Ask your School Patron or teacher for your Student Number and 4-digit PIN.</p>
+                  <p>2. Complete your lessons and quizzes (even if internet goes off — your work saves automatically).</p>
+                  <p>3. Click <strong>End Shared Session</strong> when finished so your account stays safe.</p>
                 </div>
               </div>
 

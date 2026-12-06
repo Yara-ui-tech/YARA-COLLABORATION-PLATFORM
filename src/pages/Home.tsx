@@ -252,7 +252,74 @@ export default function Home() {
       )}
 
       {/* =========================================================================
-          2. CORE ECOSYSTEM PILLARS (3 Clean Architectural Cards)
+          2. EASY 3-STEP START FOR STUDENTS (Especially Rural & First-Time Users)
+         ========================================================================= */}
+      <section className="pt-12 pb-4 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="rounded-3xl bg-white/5 border border-white/10 p-6 sm:p-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+            <div>
+              <span className="text-[11px] font-black uppercase tracking-widest text-cyan-300">
+                Simple &amp; Easy To Use
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black text-white mt-0.5">
+                New Here? Follow These 3 Simple Steps
+              </h2>
+            </div>
+            <Link
+              to="/digital-hub"
+              className="text-xs font-bold text-[#F5D77B] hover:underline flex items-center gap-1"
+            >
+              <span>Using a shared school computer? Sign in with PIN here</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              {
+                step: '1',
+                title: 'Join or Sign In Easily',
+                desc: 'Create a free account with your school chapter, or sign in on a school lab computer using just your Student Number & 4-digit PIN.',
+                cta: 'Sign In / Join',
+                to: '/auth?mode=register'
+              },
+              {
+                step: '2',
+                title: 'Open Simple Lessons',
+                desc: 'Learn step-by-step computer skills, coding, and robotics in plain language — works even with slow or offline school internet.',
+                cta: 'Open Lessons',
+                to: '/learn'
+              },
+              {
+                step: '3',
+                title: 'Ask Your Career Helper',
+                desc: 'Get easy guidance on what skills to learn next, how to solve homework, and find real scholarships or internships.',
+                cta: 'Open Career Helper',
+                to: '/talent-passport'
+              }
+            ].map(item => (
+              <Link
+                key={item.step}
+                to={item.to}
+                className="p-5 rounded-2xl bg-[#06143F]/80 hover:bg-[#06143F] border border-white/10 hover:border-cyan-400/50 transition flex flex-col justify-between gap-4 group"
+              >
+                <div className="space-y-2">
+                  <span className="w-7 h-7 rounded-full bg-cyan-400 text-slate-950 font-black text-xs inline-flex items-center justify-center">
+                    {item.step}
+                  </span>
+                  <h3 className="text-base font-black text-white">{item.title}</h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">{item.desc}</p>
+                </div>
+                <span className="text-xs font-bold text-cyan-300 inline-flex items-center gap-1 group-hover:gap-2 transition-all">
+                  {item.cta} <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          2B. CORE ECOSYSTEM PILLARS (3 Clean Architectural Cards)
          ========================================================================= */}
       <section className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">

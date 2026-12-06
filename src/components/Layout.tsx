@@ -23,16 +23,14 @@ interface NavItem {
   mentorOnly?: boolean;
 }
 
-// Streamlined, focused portal navigation
+// Simple, plain-English portal links so first-time & rural learners are never overwhelmed
 const navItems: NavItem[] = [
   { path: '/', icon: Home, label: 'Home' },
-  { path: '/learn', icon: Brain, label: 'Academy (LMS)' },
-  { path: '/talent-passport', icon: Sparkles, label: 'Talent Passport & AI', badge: 'CAIMEX' },
-  { path: '/digital-hub', icon: Monitor, label: 'School Digital Hub' },
+  { path: '/learn', icon: Brain, label: 'Lessons & Courses' },
+  { path: '/talent-passport', icon: Sparkles, label: 'Career Helper' },
+  { path: '/digital-hub', icon: Monitor, label: 'School Lab Login' },
+  { path: '/profile', icon: User, label: 'My Profile & ID' },
   { path: '/mentor-dashboard', icon: Award, label: 'Mentor Portal', badge: 'Mentor', mentorOnly: true },
-  { path: '/mentorship', icon: Users, label: 'Mentorship' },
-  { path: '/competitions', icon: Trophy, label: 'Competitions' },
-  { path: '/profile', icon: User, label: 'My Profile' },
   { path: '/admin', icon: ShieldCheck, label: 'Command Console', badge: 'Admin', adminOnly: true },
 ];
 
@@ -144,6 +142,13 @@ export default function Layout() {
 
         {/* User Footer */}
         <div className="p-3 border-t border-slate-100 bg-white space-y-2">
+          <div className="px-2.5 py-2 rounded-xl bg-blue-50/70 border border-blue-100 text-[11px] text-blue-900 leading-snug">
+            <span className="font-bold block">Need Help?</span>
+            Ask your School Patron, teacher, or visit{' '}
+            <Link to="/feedback" className="underline font-semibold">
+              Help Desk
+            </Link>.
+          </div>
           <div className="flex items-center space-x-2.5 px-2 py-1">
             <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 font-bold text-xs overflow-hidden border border-slate-200 shrink-0">
               {profile?.avatar_url ? (

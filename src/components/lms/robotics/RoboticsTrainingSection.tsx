@@ -327,6 +327,13 @@ export const RoboticsTrainingSection: React.FC<Props> = ({
     window.scrollTo({ top: 350, behavior: 'smooth' });
   };
 
+  const showInstitutionalTabs =
+    profile?.role === 'admin' ||
+    profile?.role === 'teacher' ||
+    profile?.role === 'school_patron' ||
+    initialSubTab === 'teachers' ||
+    initialSubTab === 'schools';
+
   return (
     <div className="space-y-8 pb-16">
       {/* Toast Banner */}
@@ -337,8 +344,8 @@ export const RoboticsTrainingSection: React.FC<Props> = ({
         </div>
       )}
 
-      {/* TOP SUB-NAVIGATION */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex items-center justify-between gap-1 overflow-x-auto scrollbar-none">
+      {/* TOP SUB-NAVIGATION (Focused 4-tab view for students; Educator/School tabs shown to educators & admins) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex items-center gap-1 overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveSubTab('overview')}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
@@ -360,7 +367,7 @@ export const RoboticsTrainingSection: React.FC<Props> = ({
           }`}
         >
           <BookOpen className="w-4 h-4" />
-          Training Programmes
+          Programmes
         </button>
 
         <button
@@ -372,32 +379,36 @@ export const RoboticsTrainingSection: React.FC<Props> = ({
           }`}
         >
           <Award className="w-4 h-4" />
-          Certification Pathways
+          Pathways
         </button>
 
-        <button
-          onClick={() => setActiveSubTab('teachers')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
-            activeSubTab === 'teachers'
-              ? 'bg-[#0D47A1] text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <GraduationCap className="w-4 h-4" />
-          Teacher Development
-        </button>
+        {showInstitutionalTabs && (
+          <>
+            <button
+              onClick={() => setActiveSubTab('teachers')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+                activeSubTab === 'teachers'
+                  ? 'bg-[#0D47A1] text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <GraduationCap className="w-4 h-4" />
+              Teacher Development
+            </button>
 
-        <button
-          onClick={() => setActiveSubTab('schools')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
-            activeSubTab === 'schools'
-              ? 'bg-[#0D47A1] text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <School className="w-4 h-4" />
-          School Partnerships
-        </button>
+            <button
+              onClick={() => setActiveSubTab('schools')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
+                activeSubTab === 'schools'
+                  ? 'bg-[#0D47A1] text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <School className="w-4 h-4" />
+              School Partnerships
+            </button>
+          </>
+        )}
 
         <button
           onClick={() => setActiveSubTab('enrolment')}
@@ -408,19 +419,7 @@ export const RoboticsTrainingSection: React.FC<Props> = ({
           }`}
         >
           <Sparkles className="w-4 h-4 text-amber-500" />
-          Learner Enrolment
-        </button>
-
-        <button
-          onClick={() => setActiveSubTab('passport')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
-            activeSubTab === 'passport'
-              ? 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white shadow-xs'
-              : 'text-[#0D47A1] hover:bg-blue-50'
-          }`}
-        >
-          <FileCheck2 className="w-4 h-4 text-emerald-400" />
-          My Learning Passport
+          Join / Enrol
         </button>
       </div>
 

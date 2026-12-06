@@ -52,8 +52,8 @@ export default function YaraLearning() {
   const [lockedCourseTitle, setLockedCourseTitle] = useState('');
   const [isPendingApproval, setIsPendingApproval] = useState(false);
 
-  // Active Tab from URL search params (Default: 'robotics-training' for immediate prominent access)
-  const tabFromQuery = (searchParams.get('tab') as LearningTabId) || 'robotics-training';
+  // Default directly to 'courses' so first-time learners see actual lessons immediately without extra tab layers
+  const tabFromQuery = (searchParams.get('tab') as LearningTabId) || 'courses';
   const [activeTab, setActiveTab] = useState<LearningTabId>(
     tabFromQuery === 'dashboard' ? 'courses' : tabFromQuery
   );
@@ -278,7 +278,7 @@ export default function YaraLearning() {
         </div>
       )}
 
-      {/* 1. Sticky Navigation Tab Bar */}
+      {/* 1. Sticky Navigation Tab Bar (Only 3 clear student tabs) */}
       <YaraLearningNavigation
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -286,8 +286,26 @@ export default function YaraLearning() {
         isAdmin={isAdmin}
       />
 
-      {/* 2. Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6">
+      {/* 2. Simple Step-by-Step Guide for First-Time & Rural Learners */}
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div>
+            <p className="text-xs font-black text-slate-900">Easy Learning Steps</p>
+            <p className="text-xs text-slate-600 mt-0.5">
+              1. Pick a course below &nbsp;→&nbsp; 2. Read or watch the lesson &nbsp;→&nbsp; 3. Finish the short quiz &nbsp;→&nbsp; 4. Get your certificate.
+            </p>
+          </div>
+          <Link
+            to="/talent-passport"
+            className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold border border-blue-200 shrink-0 text-center transition"
+          >
+            Ask Career Helper
+          </Link>
+        </div>
+      </div>
+
+      {/* 3. Main Content Container */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5">
         {/* Render Tab based on selection */}
         {activeTab === 'robotics-training' && (
           <RoboticsTrainingSection
