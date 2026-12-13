@@ -204,129 +204,263 @@ export function createDefaultYaraDesign(options?: {
       visible: true,
       locked: false,
       x: 110,
-      y: 194,
+      y: category === 'ai-for-educators' ? 168 : 194,
       width: 902,
-      height: 66,
-      opacity: 1,
-      text: options?.certificateTitle || 'CERTIFICATE OF COMPLETION',
-      fontFamily: "Georgia, 'Times New Roman', serif",
-      fontSize: 52,
-      fontWeight: 700,
-      fontStyle: 'normal',
-      letterSpacing: 2.5,
-      textAlign: 'center',
-      color: YARA_BRAND_COLORS.deepNavy,
-      textTransform: 'uppercase'
-    },
-    {
-      id: 'layer-programme-subtitle',
-      name: 'Programme Subtitle',
-      type: 'text',
-      bindingKey: 'programmeSubtitle',
-      visible: true,
-      locked: false,
-      x: 140,
-      y: 262,
-      width: 842,
-      height: 30,
+      height: category === 'ai-for-educators' ? 60 : 66,
       opacity: 1,
       text:
-        options?.programmeSubtitle ||
-        'AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION',
-      fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 16,
-      fontWeight: 600,
+        options?.certificateTitle ||
+        (category === 'ai-for-educators' ? 'CERTIFICATE' : 'CERTIFICATE OF COMPLETION'),
+      fontFamily: "Georgia, 'Times New Roman', serif",
+      fontSize: category === 'ai-for-educators' ? 54 : 52,
+      fontWeight: 700,
       fontStyle: 'normal',
-      letterSpacing: 2.4,
+      letterSpacing: 3,
       textAlign: 'center',
       color: YARA_BRAND_COLORS.deepNavy,
       textTransform: 'uppercase'
     },
-    {
-      id: 'layer-award-ribbon',
-      name: 'Award Introduction Ribbon',
-      type: 'award_ribbon',
-      bindingKey: 'awardIntro',
-      visible: true,
-      locked: false,
-      x: 421,
-      y: 304,
-      width: 280,
-      height: 36,
-      opacity: 1,
-      text: 'AWARDED TO',
-      fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 16,
-      fontWeight: 800,
-      letterSpacing: 3,
-      color: YARA_BRAND_COLORS.deepNavy,
-      backgroundColor: YARA_BRAND_COLORS.metallicGold,
-      secondaryColor: YARA_BRAND_COLORS.lightGold
-    },
-    {
-      id: 'layer-recipient-name',
-      name: 'Recipient Name',
-      type: 'text',
-      bindingKey: 'recipientName',
-      visible: true,
-      locked: false,
-      x: 151,
-      y: 358,
-      width: 820,
-      height: 70,
-      opacity: 1,
-      text: options?.recipientName || 'Rukarwa Kiriana',
-      fontFamily: "Georgia, 'Times New Roman', serif",
-      fontSize: 56,
-      fontWeight: 700,
-      fontStyle: 'italic',
-      letterSpacing: 0.4,
-      textAlign: 'center',
-      color: YARA_BRAND_COLORS.deepNavy
-    },
-    {
-      id: 'layer-institution',
-      name: 'Institution Details',
-      type: 'text',
-      bindingKey: 'institutionLine',
-      visible: !hideInstitution,
-      locked: false,
-      x: 161,
-      y: 440,
-      width: 720,
-      height: 30,
-      opacity: 1,
-      text: institutionText,
-      fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 17,
-      fontWeight: 600,
-      fontStyle: 'normal',
-      letterSpacing: 0.3,
-      textAlign: 'center',
-      color: YARA_BRAND_COLORS.deepNavy
-    },
-    {
-      id: 'layer-achievement-badge',
-      name: 'Achievement Classification Badge',
-      type: 'achievement_badge',
-      bindingKey: 'achievementBadge',
-      visible: true,
-      locked: false,
-      x: 246,
-      y: 492,
-      width: 580,
-      height: 48,
-      opacity: 1,
-      text: options?.achievement || 'Distinction in Educational AI Pedagogy',
-      fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 18,
-      fontWeight: 700,
-      color: '#FFFFFF',
-      backgroundColor: YARA_BRAND_COLORS.royalBlue,
-      secondaryColor: YARA_BRAND_COLORS.deepNavy,
-      borderColor: YARA_BRAND_COLORS.metallicGold,
-      borderWidth: 2.5
-    },
+    ...(category === 'ai-for-educators'
+      ? ([
+          {
+            id: 'layer-award-ribbon',
+            name: 'Of Completion Ribbon',
+            type: 'award_ribbon',
+            bindingKey: 'awardIntro',
+            visible: true,
+            locked: false,
+            x: 386,
+            y: 234,
+            width: 350,
+            height: 36,
+            opacity: 1,
+            text: 'OF COMPLETION',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 17,
+            fontWeight: 800,
+            letterSpacing: 3.2,
+            color: YARA_BRAND_COLORS.deepNavy,
+            backgroundColor: YARA_BRAND_COLORS.metallicGold,
+            secondaryColor: YARA_BRAND_COLORS.lightGold
+          },
+          {
+            id: 'layer-certify-that',
+            name: 'This Is To Certify That',
+            type: 'text',
+            bindingKey: 'certifyThatLine',
+            visible: true,
+            locked: false,
+            x: 260,
+            y: 280,
+            width: 602,
+            height: 26,
+            opacity: 1,
+            text: 'THIS IS TO CERTIFY THAT',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 15,
+            fontWeight: 700,
+            letterSpacing: 2.5,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy,
+            textTransform: 'uppercase'
+          },
+          {
+            id: 'layer-recipient-name',
+            name: 'Recipient Name',
+            type: 'text',
+            bindingKey: 'recipientName',
+            visible: true,
+            locked: false,
+            x: 151,
+            y: 312,
+            width: 820,
+            height: 66,
+            opacity: 1,
+            text: options?.recipientName || 'Recipient Full Name',
+            fontFamily: "Georgia, 'Times New Roman', serif",
+            fontSize: 48,
+            fontWeight: 700,
+            fontStyle: 'italic',
+            letterSpacing: 0.4,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy,
+            backgroundColor: '#EBF2FC'
+          },
+          {
+            id: 'layer-completion-connector',
+            name: 'Completion Connector',
+            type: 'text',
+            bindingKey: 'completionConnector',
+            visible: true,
+            locked: false,
+            x: 260,
+            y: 386,
+            width: 602,
+            height: 28,
+            opacity: 1,
+            text: 'has successfully completed the',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 16,
+            fontWeight: 600,
+            letterSpacing: 0.2,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy
+          },
+          {
+            id: 'layer-achievement-badge-ai',
+            name: 'Programme Pill Banner',
+            type: 'achievement_badge',
+            bindingKey: 'achievementBadge',
+            visible: true,
+            locked: false,
+            x: 211,
+            y: 420,
+            width: 620,
+            height: 64,
+            opacity: 1,
+            text: 'AI FOR EDUCATORS\nTRAINING PROGRAMME',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 22,
+            fontWeight: 800,
+            color: '#FFFFFF',
+            backgroundColor: YARA_BRAND_COLORS.royalBlue,
+            secondaryColor: YARA_BRAND_COLORS.deepNavy,
+            borderColor: YARA_BRAND_COLORS.metallicGold,
+            borderWidth: 2.5
+          },
+          {
+            id: 'layer-recognition-text',
+            name: 'Recognition Citation Paragraph',
+            type: 'text',
+            bindingKey: 'recognitionText',
+            visible: true,
+            locked: false,
+            x: 186,
+            y: 496,
+            width: 670,
+            height: 82,
+            opacity: 1,
+            text:
+              'In recognition of their commitment to understanding and applying\nArtificial Intelligence in education, including AI-powered teaching tools,\nlesson planning, content development, learner engagement and the responsible\nuse of AI in educational environments.',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 13.5,
+            fontWeight: 600,
+            lineHeight: 1.32,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy
+          }
+        ] as DesignerLayer[])
+      : ([
+          {
+            id: 'layer-programme-subtitle',
+            name: 'Programme Subtitle',
+            type: 'text',
+            bindingKey: 'programmeSubtitle',
+            visible: true,
+            locked: false,
+            x: 140,
+            y: 262,
+            width: 842,
+            height: 30,
+            opacity: 1,
+            text:
+              options?.programmeSubtitle ||
+              'ROBOTICS & EMBEDDED SYSTEMS ACCREDITATION',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 16,
+            fontWeight: 600,
+            fontStyle: 'normal',
+            letterSpacing: 2.4,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy,
+            textTransform: 'uppercase'
+          },
+          {
+            id: 'layer-award-ribbon',
+            name: 'Award Introduction Ribbon',
+            type: 'award_ribbon',
+            bindingKey: 'awardIntro',
+            visible: true,
+            locked: false,
+            x: 421,
+            y: 304,
+            width: 280,
+            height: 36,
+            opacity: 1,
+            text: 'AWARDED TO',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 16,
+            fontWeight: 800,
+            letterSpacing: 3,
+            color: YARA_BRAND_COLORS.deepNavy,
+            backgroundColor: YARA_BRAND_COLORS.metallicGold,
+            secondaryColor: YARA_BRAND_COLORS.lightGold
+          },
+          {
+            id: 'layer-recipient-name',
+            name: 'Recipient Name',
+            type: 'text',
+            bindingKey: 'recipientName',
+            visible: true,
+            locked: false,
+            x: 151,
+            y: 358,
+            width: 820,
+            height: 70,
+            opacity: 1,
+            text: options?.recipientName || 'Recipient Full Name',
+            fontFamily: "Georgia, 'Times New Roman', serif",
+            fontSize: 56,
+            fontWeight: 700,
+            fontStyle: 'italic',
+            letterSpacing: 0.4,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy
+          },
+          {
+            id: 'layer-institution',
+            name: 'Institution Details',
+            type: 'text',
+            bindingKey: 'institutionLine',
+            visible: !hideInstitution,
+            locked: false,
+            x: 161,
+            y: 440,
+            width: 720,
+            height: 30,
+            opacity: 1,
+            text: institutionText,
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 17,
+            fontWeight: 600,
+            fontStyle: 'normal',
+            letterSpacing: 0.3,
+            textAlign: 'center',
+            color: YARA_BRAND_COLORS.deepNavy
+          },
+          {
+            id: 'layer-achievement-badge',
+            name: 'Achievement Classification Badge',
+            type: 'achievement_badge',
+            bindingKey: 'achievementBadge',
+            visible: true,
+            locked: false,
+            x: 246,
+            y: 492,
+            width: 580,
+            height: 48,
+            opacity: 1,
+            text: options?.achievement || 'Distinction in Educational AI Pedagogy',
+            fontFamily: "'Inter', 'Segoe UI', sans-serif",
+            fontSize: 18,
+            fontWeight: 700,
+            color: '#FFFFFF',
+            backgroundColor: YARA_BRAND_COLORS.royalBlue,
+            secondaryColor: YARA_BRAND_COLORS.deepNavy,
+            borderColor: YARA_BRAND_COLORS.metallicGold,
+            borderWidth: 2.5
+          }
+        ] as DesignerLayer[])),
     {
       id: 'layer-official-seal',
       name: 'Official YARA Gold Seal',
@@ -398,20 +532,24 @@ export function createDefaultYaraDesign(options?: {
     },
     {
       id: 'layer-issue-date',
-      name: 'Issue Date',
+      name: category === 'ai-for-educators' ? 'Date of Completion' : 'Issue Date',
       type: 'text',
       bindingKey: 'issueDate',
       visible: true,
       locked: false,
       x: 400,
-      y: 682,
+      y: category === 'ai-for-educators' ? 678 : 682,
       width: 280,
-      height: 30,
+      height: category === 'ai-for-educators' ? 42 : 30,
       opacity: 1,
-      text: `Issued: ${issueDate}`,
+      text:
+        category === 'ai-for-educators'
+          ? `Date of Completion:\n${issueDate}`
+          : `Issued: ${issueDate}`,
       fontFamily: "'Inter', 'Segoe UI', sans-serif",
-      fontSize: 15,
-      fontWeight: 600,
+      fontSize: 14,
+      fontWeight: 700,
+      lineHeight: 1.25,
       textAlign: 'center',
       color: YARA_BRAND_COLORS.deepNavy
     },
@@ -488,13 +626,23 @@ export function populateDesignWithRecord(
       return { ...layer, text: record.programme.toUpperCase() };
     }
     if (layer.bindingKey === 'achievementBadge' && record.achievement) {
+      // Preserve the official AI FOR EDUCATORS / TRAINING PROGRAMME banner when using the AI Educators layout
+      if (layer.id === 'layer-achievement-badge-ai') {
+        return layer;
+      }
       return { ...layer, text: record.achievement };
     }
     if (layer.bindingKey === 'credentialId') {
       return { ...layer, text: record.certificateNumber };
     }
     if (layer.bindingKey === 'issueDate') {
-      return { ...layer, text: `Issued: ${record.issueDate}` };
+      const usesCompletionFormat = (layer.text || '').includes('Date of Completion:');
+      return {
+        ...layer,
+        text: usesCompletionFormat
+          ? `Date of Completion:\n${record.issueDate}`
+          : `Issued: ${record.issueDate}`
+      };
     }
     if (layer.bindingKey === 'institutionLine') {
       if (record.hideInstitution || (!record.institution && !record.province)) {
@@ -564,17 +712,18 @@ export function getBuiltInDesignerTemplates(): YaraDesignerTemplate[] {
   return [
     {
       id: 'tpl-ai-educators',
-      name: 'AI for Educators Masterclass (Official)',
+      name: 'AI for Educators Training Programme (Official)',
       category: 'ai-for-educators',
       programme_code: 'AI-EDU',
-      description: 'Official YARA AI for Educators Masterclass & Pedagogy Accreditation (school line hidden by default).',
+      description: 'Official YARA AI for Educators Certificate of Completion layout matching official order.',
       is_default: true,
       created_at: now,
+      updated_at: '2026-12-13T00:00:00.000Z',
       design_json: createDefaultYaraDesign({
         category: 'ai-for-educators',
-        certificateTitle: 'CERTIFICATE OF COMPLETION',
-        programmeSubtitle: 'AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION',
-        achievement: 'Distinction in Educational AI Pedagogy',
+        certificateTitle: 'CERTIFICATE',
+        programmeSubtitle: 'AI FOR EDUCATORS TRAINING PROGRAMME',
+        achievement: 'AI FOR EDUCATORS\nTRAINING PROGRAMME',
         hideInstitution: true
       })
     },
@@ -701,7 +850,10 @@ export async function generateUniqueCertificateNumber(
  * ============================================================================ */
 export async function listDesignerTemplates(): Promise<YaraDesignerTemplate[]> {
   const builtIns = getBuiltInDesignerTemplates();
-  const localSaved = readLocal<YaraDesignerTemplate[]>(TEMPLATES_STORAGE_KEY, []);
+  const isUpgradedAiTpl = (t: YaraDesignerTemplate) =>
+    t.id !== 'tpl-ai-educators' ||
+    Boolean(t.design_json?.layers?.some(l => l.id === 'layer-certify-that' || l.bindingKey === 'certifyThatLine'));
+  const localSaved = readLocal<YaraDesignerTemplate[]>(TEMPLATES_STORAGE_KEY, []).filter(isUpgradedAiTpl);
 
   try {
     const { data, error } = await supabase
@@ -710,17 +862,19 @@ export async function listDesignerTemplates(): Promise<YaraDesignerTemplate[]> {
       .order('updated_at', { ascending: false });
 
     if (!error && data && data.length > 0) {
-      const dbTemplates: YaraDesignerTemplate[] = data.map((row: any) => ({
-        id: row.id,
-        name: row.name,
-        category: (row.category || 'general') as CertificateCategoryId,
-        programme_code: row.programme_code || 'CERT',
-        description: row.description || '',
-        design_json: row.design_json || createDefaultYaraDesign({ category: row.category }),
-        is_default: Boolean(row.is_default),
-        created_at: row.created_at,
-        updated_at: row.updated_at
-      }));
+      const dbTemplates: YaraDesignerTemplate[] = data
+        .map((row: any) => ({
+          id: row.id,
+          name: row.name,
+          category: (row.category || 'general') as CertificateCategoryId,
+          programme_code: row.programme_code || 'CERT',
+          description: row.description || '',
+          design_json: row.design_json || createDefaultYaraDesign({ category: row.category }),
+          is_default: Boolean(row.is_default),
+          created_at: row.created_at,
+          updated_at: row.updated_at
+        }))
+        .filter(isUpgradedAiTpl);
       const mergedMap = new Map<string, YaraDesignerTemplate>();
       builtIns.forEach(t => mergedMap.set(t.id, t));
       localSaved.forEach(t => mergedMap.set(t.id, t));

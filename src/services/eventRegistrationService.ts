@@ -1262,11 +1262,11 @@ export const OFFICIAL_REGIONAL_PRESIDENT_TITLE = "Regional President\nYARA Zimba
 
 export const DEFAULT_CERTIFICATE_TEMPLATE_CONFIG: CertificateTemplateConfig = {
   id: 'yara_default_educator_template',
-  organization_name: "YARA ACADEMY OF ADVANCED ROBOTICS & AI",
-  sub_organization_name: "In Collaboration with YARA Zimbabwe • Executive Directorate",
-  certificate_title: "CERTIFICATE OF COMPLETION",
-  certificate_subtitle: "AI FOR EDUCATORS MASTERCLASS & PEDAGOGY ACCREDITATION",
-  citation_text: "has successfully completed the comprehensive national masterclass curriculum on Generative AI Tools for Education, Advanced Prompt Engineering, Automated Lesson Planning, Intelligent Student Assessment Systems, and ethical AI integration in primary & secondary classrooms, satisfying all evaluation criteria with:",
+  organization_name: "YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)",
+  sub_organization_name: "INNOVATE  •  EDUCATE  •  EMPOWER",
+  certificate_title: "CERTIFICATE",
+  certificate_subtitle: "AI FOR EDUCATORS — TRAINING PROGRAMME",
+  citation_text: "In recognition of their commitment to understanding and applying Artificial Intelligence in education, including AI-powered teaching tools, lesson planning, content development, learner engagement and the responsible use of AI in educational environments.",
   honors_badge_text: "Certified Educator - AI & Digital Pedagogy (Honors)",
   default_grade: "Certified Educator - AI & Digital Pedagogy",
   founder_name: OFFICIAL_FOUNDER_NAME,

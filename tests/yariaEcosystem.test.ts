@@ -54,6 +54,10 @@ import {
   issueIdCardForMember,
   verifyMemberIdToken
 } from '../src/services/idCardManagementService';
+import {
+  createDefaultYaraDesign,
+  populateDesignWithRecord
+} from '../src/services/yaraCertificateStudioService';
 
 async function runTests() {
   let passed = 0;
@@ -395,7 +399,45 @@ async function runTests() {
     assert.ok(!serialized.includes('email'), 'Personal email must not appear in public verification response');
   });
 
-  console.log(`\n🎉 Completed YARIA Ecosystem Automated Suite: ${passed}/8 tests passed.`);
+  // 8. AI for Educators Certificate Exact Content & Order Check
+  await test('AI for Educators certificate follows exact requested element order and wording', () => {
+    const base = createDefaultYaraDesign({
+      category: 'ai-for-educators',
+      recipientName: 'Tarisai Ziwakaya',
+      certificateNumber: 'YARA-AI-EDU-2026-9C8E',
+      issueDate: '18 October 2026'
+    });
+    const populated = populateDesignWithRecord(base, {
+      recipientName: 'Tarisai Ziwakaya',
+      certificateNumber: 'YARA-AI-EDU-2026-9C8E',
+      issueDate: '18 October 2026'
+    });
+    const textLayers = populated.layers
+      .filter(l => l.visible && (l.text || l.bindingKey))
+      .sort((a, b) => a.y - b.y);
+    const orderedTexts = textLayers.map(l => l.text || '').join(' | ');
+    const expectedSequence = [
+      'YOUNG AFRICANS ROBOTICS ASSOCIATION (YARA)',
+      'INNOVATE  •  EDUCATE  •  EMPOWER',
+      'CERTIFICATE',
+      'OF COMPLETION',
+      'THIS IS TO CERTIFY THAT',
+      'Tarisai Ziwakaya',
+      'has successfully completed the',
+      'AI FOR EDUCATORS\nTRAINING PROGRAMME',
+      'In recognition of their commitment to understanding and applying',
+      'YARA-AI-EDU-2026-9C8E',
+      'Date of Completion:\n18 October 2026'
+    ];
+    let lastIdx = -1;
+    for (const token of expectedSequence) {
+      const idx = orderedTexts.indexOf(token);
+      assert.ok(idx > lastIdx, `Expected "${token}" in vertical order on AI for Educators certificate`);
+      lastIdx = idx;
+    }
+  });
+
+  console.log(`\n🎉 Completed YARIA Ecosystem Automated Suite: ${passed}/9 tests passed.`);
 }
 
 runTests();

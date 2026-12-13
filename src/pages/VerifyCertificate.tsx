@@ -534,8 +534,14 @@ export default function VerifyCertificate() {
                             data={{
                               certificateNumber: studioVerification.certificate.certificate_number,
                               verificationUrl: studioVerification.certificate.verification_url,
+                              categoryPrefix:
+                                studioVerification.certificate.category === 'ai-for-educators' ? 'AI-EDU' : 'CERT',
+                              isAiEducatorsOrder: studioVerification.certificate.category === 'ai-for-educators',
                               recipientName: studioVerification.certificate.recipient_name,
-                              certificateTitle: studioVerification.certificate.certificate_title,
+                              certificateTitle:
+                                studioVerification.certificate.category === 'ai-for-educators'
+                                  ? 'CERTIFICATE'
+                                  : studioVerification.certificate.certificate_title,
                               certificateSubtitle: studioVerification.certificate.programme,
                               institutionName:
                                 studioVerification.certificate.category === 'ai-for-educators'

@@ -357,20 +357,51 @@ function buildStandaloneCertificateSvgMarkup(
       const y = layer.y;
       const w = layer.width;
       const h = layer.height;
-      const fittedFs = computeFittedFontSize(layer.text || '', layer.fontSize || 18, w - 76, 0, 0.56, 11);
-      parts.push(`
-        <g opacity="${op}">
-          <defs>
-            <linearGradient id="ach_${layer.id}" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="${escapeXml(layer.backgroundColor || YARA_BRAND_COLORS.royalBlue)}" />
-              <stop offset="100%" stop-color="${escapeXml(layer.secondaryColor || YARA_BRAND_COLORS.deepNavy)}" />
-            </linearGradient>
-          </defs>
-          <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="url(#ach_${layer.id})" stroke="${escapeXml(layer.borderColor || YARA_BRAND_COLORS.metallicGold)}" stroke-width="${layer.borderWidth || 2.5}" />
-          <circle cx="${x + 30}" cy="${y + h / 2}" r="11" fill="none" stroke="#F5D77B" stroke-width="2" />
-          <text x="${x + w / 2 + 8}" y="${y + h / 2 + fittedFs * 0.34}" text-anchor="middle" fill="${escapeXml(layer.color || '#FFFFFF')}" font-size="${fittedFs}" font-weight="${layer.fontWeight || 700}" font-family="Inter, Arial, sans-serif">${escapeXml(layer.text || '')}</text>
-        </g>
-      `);
+      const rawText = layer.text || '';
+      const lines = rawText.split('\n').filter(Boolean);
+      const isAiEducatorsBanner =
+        layer.id === 'layer-achievement-badge-ai' ||
+        rawText.toUpperCase().includes('AI FOR EDUCATORS');
+      if (isAiEducatorsBanner) {
+        const line1 = escapeXml(lines[0] || 'AI FOR EDUCATORS');
+        const line2 = escapeXml(lines[1] || 'TRAINING PROGRAMME');
+        parts.push(`
+          <g opacity="${op}">
+            <defs>
+              <linearGradient id="ach_${layer.id}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${escapeXml(layer.backgroundColor || YARA_BRAND_COLORS.royalBlue)}" />
+                <stop offset="100%" stop-color="${escapeXml(layer.secondaryColor || YARA_BRAND_COLORS.deepNavy)}" />
+              </linearGradient>
+            </defs>
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="url(#ach_${layer.id})" stroke="${escapeXml(layer.borderColor || YARA_BRAND_COLORS.metallicGold)}" stroke-width="${layer.borderWidth || 2.5}" />
+            <g transform="translate(${x + 56}, ${y + h / 2 - 22})">
+              <rect x="4" y="13" width="32" height="20" rx="2.5" fill="none" stroke="#FFFFFF" stroke-width="2" />
+              <line x1="0" y1="35" x2="40" y2="35" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
+              <text x="20" y="27" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="800" font-family="Inter, Arial, sans-serif">AI</text>
+              <polygon points="20,0 38,6 20,11 2,6" fill="#FFFFFF" />
+              <line x1="36" y1="7" x2="36" y2="14" stroke="#FFFFFF" stroke-width="1.6" />
+            </g>
+            <line x1="${x + 114}" y1="${y + 12}" x2="${x + 114}" y2="${y + h - 12}" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="1.5" />
+            <text x="${x + 132 + (w - 152) / 2}" y="${y + 28}" text-anchor="middle" fill="#FFFFFF" font-size="22" font-weight="900" letter-spacing="1.2" font-family="Inter, Arial, sans-serif">${line1}</text>
+            <text x="${x + 132 + (w - 152) / 2}" y="${y + 50}" text-anchor="middle" fill="#E2ECFF" font-size="14" font-weight="700" letter-spacing="2.8" font-family="Inter, Arial, sans-serif">${line2}</text>
+          </g>
+        `);
+      } else {
+        const fittedFs = computeFittedFontSize(rawText, layer.fontSize || 18, w - 76, 0, 0.56, 11);
+        parts.push(`
+          <g opacity="${op}">
+            <defs>
+              <linearGradient id="ach_${layer.id}" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="${escapeXml(layer.backgroundColor || YARA_BRAND_COLORS.royalBlue)}" />
+                <stop offset="100%" stop-color="${escapeXml(layer.secondaryColor || YARA_BRAND_COLORS.deepNavy)}" />
+              </linearGradient>
+            </defs>
+            <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="url(#ach_${layer.id})" stroke="${escapeXml(layer.borderColor || YARA_BRAND_COLORS.metallicGold)}" stroke-width="${layer.borderWidth || 2.5}" />
+            <circle cx="${x + 30}" cy="${y + h / 2}" r="11" fill="none" stroke="#F5D77B" stroke-width="2" />
+            <text x="${x + w / 2 + 8}" y="${y + h / 2 + fittedFs * 0.34}" text-anchor="middle" fill="${escapeXml(layer.color || '#FFFFFF')}" font-size="${fittedFs}" font-weight="${layer.fontWeight || 700}" font-family="Inter, Arial, sans-serif">${escapeXml(rawText)}</text>
+          </g>
+        `);
+      }
     } else if (layer.type === 'credential_id') {
       const x = layer.x;
       const y = layer.y;
@@ -436,7 +467,11 @@ function buildStandaloneCertificateSvgMarkup(
             `<tspan x="${tx}" dy="${idx === 0 ? fs : lh}">${escapeXml(line)}</tspan>`
         )
         .join('');
+      const bgRect = layer.backgroundColor
+        ? `<rect x="${layer.x}" y="${layer.y}" width="${layer.width}" height="${layer.height}" rx="6" fill="${escapeXml(layer.backgroundColor)}" opacity="${op}" />`
+        : '';
       parts.push(`
+        ${bgRect}
         <text x="${tx}" y="${layer.y}" text-anchor="${anchor}" fill="${escapeXml(layer.color || YARA_BRAND_COLORS.deepNavy)}" font-size="${fs}" font-weight="${layer.fontWeight || 600}" font-style="${layer.fontStyle || 'normal'}" letter-spacing="${layer.letterSpacing || 0}" font-family="${escapeXml(layer.fontFamily || 'Inter, Arial, sans-serif')}" opacity="${op}">${tspans}</text>
       `);
     }
@@ -867,7 +902,73 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
       case 'achievement_badge': {
         const { x, y, width: w, height: h } = layer;
         const gradId = `ach-grad-${layer.id}`;
-        const fittedFs = computeFittedFontSize(layer.text || '', layer.fontSize || 18, w - 76, 0, 0.56, 11);
+        const rawText = layer.text || '';
+        const lines = rawText.split('\n').filter(Boolean);
+        const isAiEducatorsBanner =
+          layer.id === 'layer-achievement-badge-ai' ||
+          rawText.toUpperCase().includes('AI FOR EDUCATORS');
+        if (isAiEducatorsBanner) {
+          const line1 = lines[0] || 'AI FOR EDUCATORS';
+          const line2 = lines[1] || 'TRAINING PROGRAMME';
+          return (
+            <g {...commonProps} transform={rotationTransform}>
+              <defs>
+                <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor={layer.backgroundColor || YARA_BRAND_COLORS.royalBlue} />
+                  <stop offset="100%" stopColor={layer.secondaryColor || YARA_BRAND_COLORS.deepNavy} />
+                </linearGradient>
+              </defs>
+              <rect
+                x={x}
+                y={y}
+                width={w}
+                height={h}
+                rx={h / 2}
+                ry={h / 2}
+                fill={`url(#${gradId})`}
+                stroke={layer.borderColor || YARA_BRAND_COLORS.metallicGold}
+                strokeWidth={layer.borderWidth || 2.5}
+              />
+              {/* Laptop + Graduation Cap AI Icon */}
+              <g transform={`translate(${x + 56}, ${y + h / 2 - 22})`}>
+                <rect x="4" y="13" width="32" height="20" rx="2.5" fill="none" stroke="#FFFFFF" strokeWidth="2" />
+                <line x1="0" y1="35" x2="40" y2="35" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+                <text x="20" y="27" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="800" fontFamily="'Inter', sans-serif">
+                  AI
+                </text>
+                <polygon points="20,0 38,6 20,11 2,6" fill="#FFFFFF" />
+                <line x1="36" y1="7" x2="36" y2="14" stroke="#FFFFFF" strokeWidth="1.6" />
+              </g>
+              <line x1={x + 114} y1={y + 12} x2={x + 114} y2={y + h - 12} stroke="#FFFFFF" strokeOpacity={0.45} strokeWidth={1.5} />
+              <text
+                x={x + 132 + (w - 152) / 2}
+                y={y + 28}
+                textAnchor="middle"
+                fill="#FFFFFF"
+                fontSize={22}
+                fontWeight={900}
+                letterSpacing={1.2}
+                fontFamily={layer.fontFamily || "'Inter', sans-serif"}
+              >
+                {line1}
+              </text>
+              <text
+                x={x + 132 + (w - 152) / 2}
+                y={y + 50}
+                textAnchor="middle"
+                fill="#E2ECFF"
+                fontSize={14}
+                fontWeight={700}
+                letterSpacing={2.8}
+                fontFamily={layer.fontFamily || "'Inter', sans-serif"}
+              >
+                {line2}
+              </text>
+            </g>
+          );
+        }
+
+        const fittedFs = computeFittedFontSize(rawText, layer.fontSize || 18, w - 76, 0, 0.56, 11);
         return (
           <g {...commonProps} transform={rotationTransform}>
             <defs>
@@ -902,7 +1003,7 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
               fontWeight={layer.fontWeight || 700}
               fontFamily={layer.fontFamily || "'Inter', sans-serif"}
             >
-              {layer.text}
+              {rawText}
             </text>
           </g>
         );
@@ -1107,6 +1208,17 @@ export const YaraVectorCertificateRenderer: React.FC<RendererProps> = ({
                 <line x1={layer.x - 55} y1={layer.y + 12} x2={layer.x + 12} y2={layer.y + 12} stroke={YARA_BRAND_COLORS.metallicGold} strokeWidth={1.5} />
                 <line x1={layer.x + layer.width - 12} y1={layer.y + 12} x2={layer.x + layer.width + 55} y2={layer.y + 12} stroke={YARA_BRAND_COLORS.metallicGold} strokeWidth={1.5} />
               </>
+            )}
+            {/* Soft highlight box when backgroundColor is configured (e.g. Recipient Name band) */}
+            {layer.backgroundColor && (
+              <rect
+                x={layer.x}
+                y={layer.y}
+                width={layer.width}
+                height={layer.height}
+                rx={6}
+                fill={layer.backgroundColor}
+              />
             )}
             {/* Invisible hit box so clicking/dragging text is effortless */}
             {interactive && (

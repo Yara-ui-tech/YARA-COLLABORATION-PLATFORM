@@ -18,6 +18,13 @@ export interface MasterCertificateData {
   // Fully editable titles
   certificateTitle?: string;
   certificateSubtitle?: string;
+  certifyThatLabel?: string;
+  connectorLabel?: string;
+  programmeBannerTitle?: string;
+  programmeBannerSubtitle?: string;
+  recognitionParagraph?: string;
+  datePrefixLabel?: string;
+  isAiEducatorsOrder?: boolean;
 
   // Fully editable recipient & institution block
   awardedToLabel?: string;
@@ -351,7 +358,94 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
           )}
         </div>
 
-        {/* ================= MAIN TITLE & SUBTITLE ================= */}
+        {/* ================= MAIN TITLE & CENTER SECTION ================= */}
+        {data.isAiEducatorsOrder ? (
+          <div className="text-center my-auto flex flex-col items-center space-y-1.5 sm:space-y-2 py-1">
+            <h1
+              className="text-2xl sm:text-4xl md:text-[42px] font-bold text-[#071d49] uppercase tracking-[0.06em] leading-none"
+              style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+            >
+              {data.certificateTitle?.trim() || 'CERTIFICATE'}
+            </h1>
+
+            {/* Gold Ribbon: OF COMPLETION */}
+            <div className="flex items-center justify-center gap-3 w-full">
+              <span className="h-[1.5px] w-10 sm:w-20 bg-gradient-to-r from-transparent to-[#d4a63a]" />
+              <div
+                className="relative px-8 sm:px-10 py-1 sm:py-1.5 text-[10px] sm:text-xs font-extrabold tracking-[0.2em] text-[#071d49] uppercase shadow-sm"
+                style={{
+                  background: 'linear-gradient(90deg, #d7a127 0%, #f7df85 50%, #d49d23 100%)',
+                  clipPath: 'polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%)'
+                }}
+              >
+                {awardedToLabel}
+              </div>
+              <span className="h-[1.5px] w-10 sm:w-20 bg-gradient-to-l from-transparent to-[#d4a63a]" />
+            </div>
+
+            {/* THIS IS TO CERTIFY THAT */}
+            <p className="text-[10px] sm:text-xs font-bold tracking-[0.22em] text-[#071d49] uppercase pt-0.5">
+              {data.certifyThatLabel || 'THIS IS TO CERTIFY THAT'}
+            </p>
+
+            {/* Soft pale-blue highlighted band with italicized serif bold navy Recipient Name */}
+            <div className="w-[84%] max-w-[720px] bg-[#EBF2FC] py-1.5 sm:py-2 px-4 rounded-md">
+              <h2
+                className={`${
+                  recipientName.length > 34
+                    ? 'text-xl sm:text-2xl md:text-3xl'
+                    : recipientName.length > 24
+                    ? 'text-2xl sm:text-3xl md:text-[36px]'
+                    : 'text-2xl sm:text-4xl md:text-[44px]'
+                } font-bold italic text-[#06143F] leading-[1.12] tracking-tight break-words`}
+                style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+              >
+                {recipientName}
+              </h2>
+            </div>
+
+            {/* has successfully completed the */}
+            <p className="text-xs sm:text-sm font-semibold text-[#0c214a]">
+              {data.connectorLabel || 'has successfully completed the'}
+            </p>
+
+            {/* Navy & Gold Pill Banner: AI FOR EDUCATORS / TRAINING PROGRAMME */}
+            <div
+              className="inline-flex items-center gap-3 sm:gap-4 px-5 sm:px-7 py-2 sm:py-2.5 rounded-full text-white shadow-md max-w-[78%]"
+              style={{
+                background: 'linear-gradient(180deg, #073B91 0%, #06143F 100%)',
+                border: '2px solid #D9A52B',
+                boxShadow: '0 4px 14px rgba(6, 20, 63, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25)'
+              }}
+            >
+              <svg viewBox="0 0 42 38" className="w-8 h-7 sm:w-9 sm:h-8 shrink-0" fill="none">
+                <rect x="5" y="13" width="32" height="20" rx="2.5" stroke="#FFFFFF" strokeWidth="2.2" />
+                <line x1="1" y1="35" x2="41" y2="35" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
+                <text x="21" y="27" textAnchor="middle" fill="#FFFFFF" fontSize="11" fontWeight="800" fontFamily="sans-serif">
+                  AI
+                </text>
+                <polygon points="21,0 38,6 21,11 4,6" fill="#FFFFFF" />
+                <line x1="36" y1="7" x2="36" y2="14" stroke="#FFFFFF" strokeWidth="1.6" />
+              </svg>
+              <div className="w-[1.5px] h-8 bg-white/40 shrink-0" />
+              <div className="text-center leading-tight">
+                <div className="text-sm sm:text-lg font-black tracking-wider uppercase text-white">
+                  {data.programmeBannerTitle || 'AI FOR EDUCATORS'}
+                </div>
+                <div className="text-[9px] sm:text-xs font-bold tracking-[0.26em] uppercase text-blue-100">
+                  {data.programmeBannerSubtitle || 'TRAINING PROGRAMME'}
+                </div>
+              </div>
+            </div>
+
+            {/* Exact Recognition Description Paragraph */}
+            <p className="text-[10px] sm:text-xs font-semibold text-[#0c214a] leading-snug max-w-[70%] sm:max-w-[66%] mx-auto pt-0.5">
+              {data.recognitionParagraph ||
+                'In recognition of their commitment to understanding and applying Artificial Intelligence in education, including AI-powered teaching tools, lesson planning, content development, learner engagement and the responsible use of AI in educational environments.'}
+            </p>
+          </div>
+        ) : (
+        <>
         <div className="text-center mt-2 sm:mt-3">
           <h1
             className="text-2xl sm:text-4xl md:text-[42px] font-bold text-[#071d49] uppercase tracking-[0.04em] leading-none"
@@ -429,6 +523,8 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
             </div>
           )}
         </div>
+        </>
+        )}
 
         {/* Official Uploaded Gold Embossed Seal (Safe Lower-Right Zone — zero overlap) */}
         {sealUrl && (
@@ -492,8 +588,13 @@ export const YaraMasterCertificateCanvas: React.FC<MasterCanvasProps> = ({
             >
               {resolvedCertNumber}
             </div>
-            <p className="text-[10px] sm:text-xs font-semibold text-[#1a3365] mt-1.5">
-              Issued: {issueDate}
+            <p className="text-[10px] sm:text-xs font-bold text-[#071d49] mt-1.5 leading-tight">
+              {data.datePrefixLabel || (data.isAiEducatorsOrder ? 'Date of Completion:' : 'Issued:')}{' '}
+              {data.isAiEducatorsOrder ? (
+                <span className="block font-semibold text-[#1a3365] mt-0.5">{issueDate}</span>
+              ) : (
+                <span className="font-semibold text-[#1a3365]">{issueDate}</span>
+              )}
             </p>
           </div>
 
