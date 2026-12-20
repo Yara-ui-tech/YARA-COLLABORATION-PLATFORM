@@ -1,7 +1,7 @@
 export interface VirtualCompetition {
   id: string;
   title: string;
-  category: 'robot_simulation' | 'pcb_design' | 'embedded_code' | 'ai_vision' | 'iot_automation';
+  category: 'robot_simulation' | 'pcb_design' | 'embedded_code' | 'ai_vision' | 'iot_automation' | 'online_challenge' | string;
   category_label?: string;
   description: string;
   rules: string;
@@ -25,10 +25,12 @@ export interface VirtualSubmission {
   user_name?: string;
   user_avatar?: string;
   user_email?: string;
-  simulation_url: string;
+  simulation_url?: string;
+  solution_url?: string;
   repo_url?: string;
   video_url?: string;
   schematic_url?: string;
+  image_urls?: string[];
   writeup: string;
   score?: number;
   status: 'submitted' | 'under_review' | 'evaluated' | 'disqualified';

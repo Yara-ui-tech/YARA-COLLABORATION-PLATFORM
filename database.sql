@@ -6407,3 +6407,21 @@ CREATE POLICY "Public read event audit logs"
 DROP POLICY IF EXISTS "Authenticated leaders log event audits" ON public.event_audit_logs;
 CREATE POLICY "Authenticated leaders log event audits"
   ON public.event_audit_logs FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
+
+-- ==============================================================================
+-- 41. ONLINE CHALLENGES: ALLOW SOLUTION TEXT, IMAGES, AND OPTIONAL URLS
+-- ==============================================================================
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'virtual_competition_submissions'
+  ) THEN
+    ALTER TABLE public.virtual_competition_submissions
+      ADD COLUMN IF NOT EXISTS solution_url TEXT;
+    ALTER TABLE public.virtual_competition_submissions
+      ADD COLUMN IF NOT EXISTS image_urls TEXT[] DEFAULT '{}';
+    ALTER TABLE public.virtual_competition_submissions
+      ALTER COLUMN simulation_url DROP NOT NULL;
+  END IF;
+END $$;

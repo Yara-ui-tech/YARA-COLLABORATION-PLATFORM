@@ -15,7 +15,11 @@ import {
   Users, 
   ChevronRight, 
   ShieldCheck, 
-  Code
+  Code,
+  Upload,
+  Image as ImageIcon,
+  Trash2,
+  Loader2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { VirtualCompetition, VirtualSubmission } from '../../types/competition';
@@ -39,10 +43,14 @@ export default function VirtualCompetitionModal({
   const [activeTab, setActiveTab] = useState<'brief' | 'submit' | 'leaderboard'>('brief');
   
   // Submission form state
+  const [solutionUrl, setSolutionUrl] = useState('');
   const [simulationUrl, setSimulationUrl] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [schematicUrl, setSchematicUrl] = useState('');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [writeup, setWriteup] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [userSubmission, setUserSubmission] = useState<VirtualSubmission | null>(null);
@@ -94,10 +102,12 @@ export default function VirtualCompetitionModal({
 
       if (data) {
         setUserSubmission(data);
+        setSolutionUrl(data.solution_url || '');
         setSimulationUrl(data.simulation_url || '');
         setRepoUrl(data.repo_url || '');
         setVideoUrl(data.video_url || '');
         setSchematicUrl(data.schematic_url || '');
+        setImageUrls(Array.isArray(data.image_urls) ? data.image_urls : []);
         setWriteup(data.writeup || '');
       }
     } catch (err) {
@@ -125,11 +135,76 @@ export default function VirtualCompetitionModal({
 
   if (!isOpen || !competition) return null;
 
+  const handleImageFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length || !competition || !profile?.id) return;
+
+    setUploadError(null);
+    const remainingSlots = Math.max(0, 5 - imageUrls.length);
+    if (remainingSlots <= 0) {
+      setUploadError('You can attach up to 5 images per challenge submission.');
+      return;
+    }
+
+    const allowedTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+    const maxBytes = 5 * 1024 * 1024;
+    const selected = files.slice(0, remainingSlots);
+
+    setUploadingImages(true);
+    try {
+      const uploaded: string[] = [];
+      for (const file of selected) {
+        if (!allowedTypes.has(file.type)) {
+          throw new Error(`"${file.name}" is not supported. Please upload PNG, JPG, or WebP images.`);
+        }
+        if (file.size > maxBytes) {
+          throw new Error(`"${file.name}" exceeds the 5 MB image limit.`);
+        }
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
+        const path = `challenge-submissions/${competition.id}/${profile.id}/${Date.now()}-${safeName}`;
+        const { error: upErr } = await supabase.storage
+          .from('images')
+          .upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+
+        if (!upErr) {
+          const { data: pub } = supabase.storage.from('images').getPublicUrl(path);
+          if (pub?.publicUrl) {
+            uploaded.push(pub.publicUrl);
+            continue;
+          }
+        }
+        // Fallback to compressed inline preview only if storage upload is unavailable
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error(`Unable to read ${file.name}`));
+          reader.readAsDataURL(file);
+        });
+        uploaded.push(dataUrl);
+      }
+      setImageUrls(prev => [...prev, ...uploaded]);
+    } catch (err: any) {
+      setUploadError(err?.message || 'Unable to upload image.');
+    } finally {
+      setUploadingImages(false);
+    }
+  };
+
   const handleSubmitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!profile?.id || !competition) return;
-    if (!simulationUrl && !repoUrl) {
-      alert('Please provide a Simulation URL or Repository link.');
+    const hasAnyContent =
+      Boolean(writeup.trim()) ||
+      imageUrls.length > 0 ||
+      Boolean(solutionUrl.trim()) ||
+      Boolean(simulationUrl.trim()) ||
+      Boolean(repoUrl.trim()) ||
+      Boolean(videoUrl.trim()) ||
+      Boolean(schematicUrl.trim());
+
+    if (!hasAnyContent) {
+      alert('Please submit at least a written solution, an image, or a URL link.');
       return;
     }
 
@@ -141,11 +216,13 @@ export default function VirtualCompetitionModal({
         user_name: profile.display_name || 'Anonymous Innovator',
         user_avatar: profile.avatar_url,
         user_email: profile.email,
-        simulation_url: simulationUrl,
-        repo_url: repoUrl,
-        video_url: videoUrl,
-        schematic_url: schematicUrl,
-        writeup,
+        solution_url: solutionUrl.trim() || null,
+        simulation_url: simulationUrl.trim() || null,
+        repo_url: repoUrl.trim() || null,
+        video_url: videoUrl.trim() || null,
+        schematic_url: schematicUrl.trim() || null,
+        image_urls: imageUrls,
+        writeup: writeup.trim(),
         status: 'submitted' as const,
         created_at: new Date().toISOString()
       };
@@ -158,7 +235,7 @@ export default function VirtualCompetitionModal({
 
       if (error) throw error;
       setUserSubmission(data || payload);
-      alert('Your virtual competition entry has been submitted for evaluation!');
+      alert('Your online challenge solution has been submitted for evaluation!');
       if (onSubmissionSuccess) onSubmissionSuccess();
       fetchLeaderboard();
       setActiveTab('leaderboard');
@@ -341,10 +418,76 @@ export default function VirtualCompetitionModal({
                 </div>
               )}
 
+              <div className="p-4 bg-indigo-50/70 border border-indigo-100 rounded-2xl text-xs text-indigo-900 font-medium">
+                Submit your written solution, upload images (screenshots, diagrams, or photos of your build), and/or attach any project URL. You only need to fill the parts that apply to your solution.
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-900 mb-1 flex items-center space-x-1">
                   <LinkIcon className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Interactive Simulation URL (Wokwi / Tinkercad)</span>
+                  <span>Solution / Project URL (optional)</span>
+                </label>
+                <input
+                  type="url"
+                  value={solutionUrl}
+                  onChange={e => setSolutionUrl(e.target.value)}
+                  placeholder="https://... (live demo, Google Drive, Canva, docs, or website link)"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none text-slate-900"
+                />
+              </div>
+
+              {/* Solution Images Upload */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-900 flex items-center space-x-1">
+                    <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Upload Solution Images (optional, up to 5)</span>
+                  </label>
+                  <label className="cursor-pointer px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1.5 transition">
+                    {uploadingImages ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                    <span>{uploadingImages ? 'Uploading...' : 'Add Images'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      multiple
+                      disabled={uploadingImages || imageUrls.length >= 5}
+                      onChange={handleImageFilesSelected}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {uploadError && (
+                  <p className="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">
+                    {uploadError}
+                  </p>
+                )}
+                {imageUrls.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {imageUrls.map((url, idx) => (
+                      <div key={idx} className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-50 h-20">
+                        <img
+                          src={url}
+                          alt={`Solution preview ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setImageUrls(prev => prev.filter((_, i) => i !== idx))}
+                          className="absolute top-1 right-1 p-1 rounded-lg bg-black/70 text-white hover:bg-red-600 transition cursor-pointer"
+                          title="Remove image"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-900 mb-1 flex items-center space-x-1">
+                  <LinkIcon className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Interactive Simulation URL (optional — Wokwi / Tinkercad)</span>
                 </label>
                 <input
                   type="url"

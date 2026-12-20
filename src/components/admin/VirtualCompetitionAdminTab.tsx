@@ -86,15 +86,15 @@ export default function VirtualCompetitionAdminTab() {
     setEditingCompId(null);
     setForm({
       title: '',
-      category: 'robot_simulation',
-      category_label: 'Robot Simulation Sprint',
+      category: 'online_challenge',
+      category_label: 'Online Challenge (General / STEM)',
       description: '',
       duration_hours: 48,
-      starter_url: 'https://wokwi.com/projects/',
-      rules: '- Must use specified microcontroller\n- No external libraries beyond standard servo/wire\n- Working Wokwi or Tinkercad URL required',
-      criteria: 'Sensor filtering & noise immunity (35%)\nNon-blocking state logic (35%)\nCircuit schematic precision (30%)',
+      starter_url: '',
+      rules: '- Submit your written solution, images/photos, and/or project URL\n- Original work only\n- Clear explanation earns higher points',
+      criteria: 'Creativity & problem solving (40%)\nClarity of explanation / evidence (30%)\nTechnical execution (30%)',
       max_score: 100,
-      prize: 'Verified Badge + $100 Hardware Voucher',
+      prize: 'Verified Badge + Recognition',
       image_url: ''
     });
     setShowModal(true);
@@ -348,7 +348,38 @@ export default function VirtualCompetitionAdminTab() {
                     </p>
                   )}
 
+                  {Array.isArray(sub.image_urls) && sub.image_urls.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        Submitted Solution Images ({sub.image_urls.length})
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {sub.image_urls.map((imgUrl, i) => (
+                          <a
+                            key={i}
+                            href={imgUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block rounded-xl overflow-hidden border border-slate-200 bg-white h-24 hover:ring-2 hover:ring-indigo-500 transition"
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`Submission ${i + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
+                    {sub.solution_url && (
+                      <a href={sub.solution_url} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline flex items-center space-x-1">
+                        <span>Solution / Project URL</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
                     {sub.simulation_url && (
                       <a href={sub.simulation_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline flex items-center space-x-1">
                         <span>Interactive Simulation Link</span>
@@ -429,6 +460,7 @@ export default function VirtualCompetitionAdminTab() {
                     required
                   />
                   <datalist id="virtual-comp-categories-datalist">
+                    <option value="Online Challenge (General / STEM)" />
                     <option value="Robot Simulation (Wokwi)" />
                     <option value="PCB Design (EasyEDA / KiCad)" />
                     <option value="Embedded C/C++ Optimization" />
