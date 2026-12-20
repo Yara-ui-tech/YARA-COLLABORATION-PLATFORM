@@ -6425,3 +6425,19 @@ BEGIN
       ALTER COLUMN simulation_url DROP NOT NULL;
   END IF;
 END $$;
+
+-- ==============================================================================
+-- 42. ONLINE CHALLENGES: FREE / PAID PRICING & ENTRY FEE (USD)
+-- ==============================================================================
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'virtual_competitions'
+  ) THEN
+    ALTER TABLE public.virtual_competitions
+      ADD COLUMN IF NOT EXISTS is_paid BOOLEAN DEFAULT FALSE;
+    ALTER TABLE public.virtual_competitions
+      ADD COLUMN IF NOT EXISTS entry_fee_usd NUMERIC(10,2) DEFAULT 0;
+  END IF;
+END $$;

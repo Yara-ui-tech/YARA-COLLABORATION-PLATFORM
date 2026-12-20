@@ -268,6 +268,15 @@ export default function VirtualCompetitionModal({
                   <span className="px-2.5 py-0.5 bg-indigo-500/20 text-indigo-400 font-bold text-xs rounded-lg capitalize">
                     {competition.category_label || competition.category.replace('_', ' ')}
                   </span>
+                  {competition.is_paid ? (
+                    <span className="px-2.5 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-400/30 font-black text-xs rounded-lg uppercase">
+                      Paid Entry · ${Number(competition.entry_fee_usd || 0).toFixed(2)}
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-black text-xs rounded-lg uppercase">
+                      Free Entry
+                    </span>
+                  )}
                 </div>
                 <h3 className="text-xl md:text-2xl font-bold text-white tracking-tight pt-1">
                   {competition.title}

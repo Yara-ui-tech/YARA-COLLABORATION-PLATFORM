@@ -40,7 +40,9 @@ export default function VirtualCompetitionAdminTab() {
     criteria: 'Functional accuracy (40%)\nCode cleanliness (30%)\nSpeed/Optimization (30%)',
     max_score: 100,
     prize: '$100 Hardware Grant + Verified Badge',
-    image_url: ''
+    image_url: '',
+    is_paid: false,
+    entry_fee_usd: 0
   });
 
   // Grading Modal / State
@@ -95,7 +97,9 @@ export default function VirtualCompetitionAdminTab() {
       criteria: 'Creativity & problem solving (40%)\nClarity of explanation / evidence (30%)\nTechnical execution (30%)',
       max_score: 100,
       prize: 'Verified Badge + Recognition',
-      image_url: ''
+      image_url: '',
+      is_paid: false,
+      entry_fee_usd: 0
     });
     setShowModal(true);
   };
@@ -113,13 +117,19 @@ export default function VirtualCompetitionAdminTab() {
       criteria: Array.isArray(comp.criteria) ? comp.criteria.join('\n') : (comp.criteria || ''),
       max_score: comp.max_score || 100,
       prize: comp.prize || '',
-      image_url: comp.image_url || ''
+      image_url: comp.image_url || '',
+      is_paid: Boolean(comp.is_paid),
+      entry_fee_usd: Number(comp.entry_fee_usd) || 0
     });
     setShowModal(true);
   };
 
   const handleSaveChallenge = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.is_paid && (!form.entry_fee_usd || Number(form.entry_fee_usd) <= 0)) {
+      alert('Please enter a valid entry fee amount (USD) greater than 0 for paid challenges.');
+      return;
+    }
     setSaving(true);
     try {
       const criteriaArray = form.criteria.split('\n').map(s => s.trim()).filter(Boolean);
@@ -135,6 +145,8 @@ export default function VirtualCompetitionAdminTab() {
         max_score: Number(form.max_score),
         prize: form.prize,
         image_url: form.image_url,
+        is_paid: Boolean(form.is_paid),
+        entry_fee_usd: form.is_paid ? Number(form.entry_fee_usd) : 0,
         is_active: true,
         updated_at: new Date().toISOString()
       };
@@ -254,10 +266,21 @@ export default function VirtualCompetitionAdminTab() {
           {competitions.map(comp => (
             <div key={comp.id} className="bg-white rounded-3xl border border-slate-100 p-6 shadow-sm flex flex-col justify-between space-y-4">
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-lg uppercase">
-                    {comp.category_label || comp.category}
-                  </span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-lg uppercase">
+                      {comp.category_label || comp.category}
+                    </span>
+                    {comp.is_paid ? (
+                      <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-black rounded-lg uppercase">
+                        Paid · ${Number(comp.entry_fee_usd || 0).toFixed(2)}
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-lg uppercase">
+                        Free
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center space-x-1 text-xs text-slate-400 font-bold">
                     <Clock className="w-3.5 h-3.5" />
                     <span>{comp.duration_hours}h limit</span>
@@ -546,6 +569,54 @@ export default function VirtualCompetitionAdminTab() {
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
                   />
                 </div>
+              </div>
+
+              {/* Pricing: Free or Paid */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-900">Challenge Entry Pricing *</label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, is_paid: false, entry_fee_usd: 0 })}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        !form.is_paid
+                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      Free Challenge
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, is_paid: true })}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        form.is_paid
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      Paid Challenge
+                    </button>
+                  </div>
+                </div>
+                {form.is_paid && (
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Entry Fee Amount (USD $) *
+                    </label>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      required
+                      value={form.entry_fee_usd || ''}
+                      onChange={e => setForm({ ...form, entry_fee_usd: Number(e.target.value) })}
+                      placeholder="e.g. 5.00"
+                      className="w-full sm:w-48 px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="pt-4 border-t border-slate-100 flex justify-end space-x-3">

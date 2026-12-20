@@ -14,6 +14,8 @@ export interface VirtualCompetition {
   status: 'upcoming' | 'active' | 'evaluating' | 'completed';
   prize?: string;
   image_url?: string;
+  is_paid?: boolean;
+  entry_fee_usd?: number;
   criteria?: string[];
   created_at?: string;
 }

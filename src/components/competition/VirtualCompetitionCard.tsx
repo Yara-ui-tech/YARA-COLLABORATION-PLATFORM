@@ -53,11 +53,22 @@ export default function VirtualCompetitionCard({ competition, onOpen }: VirtualC
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent"></div>
 
         {/* Top Badges */}
-        <div className="absolute top-4 left-4 right-4 flex items-center justify-between">
-          <span className="px-3 py-1 bg-amber-500/90 backdrop-blur-md text-slate-950 font-bold text-xs rounded-full uppercase tracking-wider flex items-center space-x-1 shadow-sm">
-            <Trophy className="w-3 h-3" />
-            <span>Virtual Challenge</span>
-          </span>
+        <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="px-3 py-1 bg-amber-500/90 backdrop-blur-md text-slate-950 font-bold text-xs rounded-full uppercase tracking-wider flex items-center space-x-1 shadow-sm">
+              <Trophy className="w-3 h-3" />
+              <span>Online Challenge</span>
+            </span>
+            {competition.is_paid ? (
+              <span className="px-2.5 py-1 bg-rose-600/90 backdrop-blur-md text-white font-black text-xs rounded-full uppercase tracking-wider shadow-sm">
+                ${Number(competition.entry_fee_usd || 0).toFixed(2)}
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 bg-emerald-600/90 backdrop-blur-md text-white font-black text-xs rounded-full uppercase tracking-wider shadow-sm">
+                Free
+              </span>
+            )}
+          </div>
 
           <span className="px-3 py-1 bg-slate-900/80 backdrop-blur-md text-slate-200 font-bold text-xs rounded-full capitalize">
             {competition.category_label || competition.category.replace('_', ' ')}
