@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   Building2, MapPin, Users, ArrowRight, ShieldCheck, 
-  Landmark, UserCheck, CheckCircle2, ChevronRight, FileText
+  Landmark, UserCheck, CheckCircle2, ChevronRight, FileText, School
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Chapter } from '../../types/chapters';
@@ -61,10 +61,26 @@ export default function ChapterAutoSuggestCard({
             )}
           </div>
 
-          <h3 className="text-xl md:text-2xl font-black tracking-tight leading-tight">
-            Welcome back{userName ? `, ${userName}` : ''}! You are registered with{' '}
-            <span className="text-amber-300">{chapter.name}</span>
-          </h3>
+          <div className="flex items-center space-x-3.5">
+            {chapter.logo_url ? (
+              <div className="w-12 h-12 rounded-2xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-md border border-white/20">
+                <img
+                  src={chapter.logo_url}
+                  alt={`${chapter.name} School Logo`}
+                  className="max-w-full max-h-full object-contain"
+                  referrerPolicy="no-referrer"
+                />
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/20 text-amber-300 flex items-center justify-center shrink-0">
+                <School className="w-6 h-6" />
+              </div>
+            )}
+            <h3 className="text-xl md:text-2xl font-black tracking-tight leading-tight">
+              Welcome back{userName ? `, ${userName}` : ''}! You are registered with{' '}
+              <span className="text-amber-300">{chapter.name}</span>
+            </h3>
+          </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300 font-medium">
             <span className="flex items-center space-x-1">

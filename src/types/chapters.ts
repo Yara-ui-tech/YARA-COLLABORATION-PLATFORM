@@ -236,6 +236,7 @@ export interface ChapterRegistrationRequest {
 }
 
 export type ReportPeriodType =
+  | 'weekly'
   | 'monthly'
   | 'quarterly'
   | 'annual'
@@ -306,6 +307,7 @@ export interface ChapterReport {
   activities_undertaken?: string;
   attendance_count?: number;
   hardware_projects_update?: string;
+  successes_achieved?: string;
   challenges_and_needs?: string;
   report_document_url: string; // Google Drive / PDF / Doc link
   meeting_agenda?: string;     // Agenda topics for club meeting

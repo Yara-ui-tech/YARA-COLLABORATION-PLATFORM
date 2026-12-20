@@ -8,80 +8,90 @@ import {
 import { Link } from 'react-router-dom';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { getLiveTotalModulesCount } from '../services/unifiedCourseService';
+import { supabase } from '../lib/supabase';
+import { getChapters } from '../services/chaptersService';
+import { ASSETS } from '../constants/assets';
 
 export default function Impact() {
-  const [activeProvince, setActiveProvince] = useState<string>('Mashonaland West');
+  const [activeProvince, setActiveProvince] = useState<string>('All Provinces');
   const [moduleCount, setModuleCount] = useState<number>(0);
+  const [memberCount, setMemberCount] = useState<number>(0);
+  const [educatorCount, setEducatorCount] = useState<number>(0);
+  const [hubCount, setHubCount] = useState<number>(0);
+  const [chapterList, setChapterList] = useState<any[]>([]);
+  const [provinceStats, setProvinceStats] = useState<Record<string, { chapters: number; members: number; institutions: string[] }>>({});
 
   useEffect(() => {
     async function loadStats() {
       try {
-        const count = await getLiveTotalModulesCount();
+        const [count, profRes, chapters, hubsRes] = await Promise.all([
+          getLiveTotalModulesCount(),
+          supabase.from('profiles').select('id, province, role'),
+          getChapters(false),
+          supabase.from('school_digital_hubs').select('id, province')
+        ]);
         setModuleCount(count);
+        const profs = Array.isArray(profRes.data) ? profRes.data : [];
+        setMemberCount(profs.length);
+        setEducatorCount(profs.filter((p: any) => ['teacher', 'mentor', 'school_patron'].includes(String(p.role || '').toLowerCase())).length);
+        setChapterList(chapters || []);
+        const hubs = Array.isArray(hubsRes.data) ? hubsRes.data : [];
+        setHubCount(hubs.length);
+
+        const byProv: Record<string, { chapters: number; members: number; institutions: string[] }> = {};
+        (chapters || []).forEach(c => {
+          const prov = c.province || 'National';
+          if (!byProv[prov]) byProv[prov] = { chapters: 0, members: 0, institutions: [] };
+          byProv[prov].chapters += 1;
+          if (c.institution_or_community) byProv[prov].institutions.push(c.institution_or_community);
+        });
+        profs.forEach((p: any) => {
+          const prov = p.province || 'National';
+          if (!byProv[prov]) byProv[prov] = { chapters: 0, members: 0, institutions: [] };
+          byProv[prov].members += 1;
+        });
+        setProvinceStats(byProv);
       } catch {}
     }
     loadStats();
   }, []);
 
+  const engagedProvincesCount = Object.keys(provinceStats).filter(p => p !== 'National').length;
+
   const kpis = [
-    { value: '1,200+', label: 'Students Reached', desc: 'Direct hands-on physical computing and hardware lab sessions', icon: Users, color: 'text-cyan-400', border: 'border-cyan-500/30' },
-    { value: '14+', label: 'Certified School Clubs', desc: 'Continuous active robotics charters with trained teacher patrons', icon: School, color: 'text-blue-400', border: 'border-blue-500/30' },
-    { value: '100%', label: 'Gender Parity Enforced', desc: 'Mandatory 2 Boys + 2 Girls equality rule in every competitive team', icon: ShieldCheck, color: 'text-emerald-400', border: 'border-emerald-500/30' },
-    { value: '10', label: 'Provinces Engaged', desc: 'Reaching urban centers, peri-urban zones, and underserved rural schools', icon: Globe, color: 'text-amber-400', border: 'border-amber-500/30' },
-    { value: `${moduleCount}`, label: 'Hands-on Micro-Modules', desc: 'From basic Ohm’s law breadboards to autonomous TinyML Edge AI', icon: Cpu, color: 'text-purple-400', border: 'border-purple-500/30' }
+    { value: String(memberCount), label: 'Registered Members', desc: 'Verified youth and educator accounts recorded in the live database', icon: Users, color: 'text-cyan-400', border: 'border-cyan-500/30' },
+    { value: String(chapterList.length + hubCount), label: 'Chapters & Digital Hubs', desc: 'Active school, university, and community digital hubs in the network', icon: School, color: 'text-blue-400', border: 'border-blue-500/30' },
+    { value: '50 / 50', label: 'Gender Parity Rule', desc: 'Equal representation of boys and girls across every competitive robotics team', icon: ShieldCheck, color: 'text-emerald-400', border: 'border-emerald-500/30' },
+    { value: String(engagedProvincesCount), label: 'Active Provinces', desc: 'Provinces with registered chapters, learners, or digital hubs', icon: Globe, color: 'text-amber-400', border: 'border-amber-500/30' },
+    { value: String(moduleCount), label: 'Learning Modules', desc: 'Practical digital, robotics, and AI courses available to learners', icon: Cpu, color: 'text-purple-400', border: 'border-purple-500/30' }
   ];
 
-  const provinceData: Record<string, { schools: string; students: string; highlight: string; projects: string[] }> = {
-    'Mashonaland West': {
-      schools: '5 Partner Schools',
-      students: '420+ Learners',
-      highlight: 'Chinhoyi University of Technology (CUT) Innovation Hub partnership and grassroots school clubs.',
-      projects: ['Agro-Drone Precision Soil Telemetry', 'Autonomous Maze Micromouse', 'Solar Pumping Telemetry']
-    },
-    'Harare Metropolitan': {
-      schools: '4 Partner Schools',
-      students: '380+ Learners',
-      highlight: 'National Science Arena host province and high-density community youth maker workshops.',
-      projects: ['Aquatic ROV Depth Explorer at Lake Chivero', 'High School Line-Follower Derby', 'AI Lesson Synthesis Labs']
-    },
-    'Bulawayo & Matabeleland': {
-      schools: '3 Partner Schools',
-      students: '260+ Learners',
-      highlight: 'NUST Technology Center collaboration with focus on industrial embedded C++ hardware design.',
-      projects: ['Industrial Pick-and-Place Robotic Arm', 'Obstacle Avoidance Rover', 'KiCad 2-Layer PCB Fabrication']
-    },
-    'Manicaland & Midlands': {
-      schools: '2 Partner Schools',
-      students: '140+ Learners',
-      highlight: 'Rural electrification STEM pilot bringing low-power ESP32 kits to resource-constrained districts.',
-      projects: ['Solar Energy Telemetry Logger', 'Smart Green-House Climate Monitor']
-    }
-  };
+  const availableProvinces = ['All Provinces', ...Object.keys(provinceStats).sort()];
 
   const stories = [
     {
-      title: 'Lake Chivero Aquatic Drone Mission Test',
-      location: 'Harare Province',
-      category: 'Marine Robotics',
-      desc: 'High school teams successfully deployed a custom waterproof submersible with brushless thrusters, retrieving seabed telemetry markers at 3.5m depth.',
-      image: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=800&q=80',
-      tag: 'Field Proven'
+      title: 'Solar-Powered Rural Digital Hubs',
+      location: `${hubCount} Registered Hub(s)`,
+      category: 'Digital Inclusion',
+      desc: 'Underserved school labs equipped with shared workstations, power backup, and offline-capable lessons requiring zero personal smartphones.',
+      image: ASSETS.YARIA_ECOSYSTEM.SOLAR_DIGITAL_HUB,
+      tag: 'Rural Access'
     },
     {
-      title: '100% Gender Parity in Action (2B + 2G Rule)',
-      location: 'Chinhoyi Chapter',
-      category: 'Inclusive Engineering',
-      desc: 'Over 600 young women have wired their first microcontrollers, written non-blocking embedded C++, and pitched hardware prototypes on competition stages.',
-      image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=800&q=80',
-      tag: 'Continental Standard'
+      title: 'Patron-Guided Computer Sessions',
+      location: `${educatorCount} Educators & Mentors`,
+      category: 'Guided Learning',
+      desc: 'School patrons and chapter mentors guide students step-by-step from basic digital skills to hands-on coding and electronics.',
+      image: ASSETS.YARIA_ECOSYSTEM.PATRON_MENTORING,
+      tag: 'Real Classroom'
     },
     {
-      title: 'Autonomous Micromouse FloodFill Maze Solvers',
-      location: 'National Arena',
-      category: 'Autonomous Systems',
-      desc: 'Learners implemented closed-loop PID control and ultrasonic sensor arrays, achieving sub-45-second autonomous maze traversal without external aid.',
-      image: 'https://images.unsplash.com/photo-1517077304055-6e89abbf09b0?auto=format&fit=crop&w=800&q=80',
-      tag: 'Algorithm Mastery'
+      title: '50/50 Youth Robotics Engineering Teams',
+      location: `${chapterList.length} Chapters`,
+      category: 'Youth Innovation',
+      desc: 'Girls and boys collaborate equally to build community robotics prototypes, compete nationally, and earn verified skills.',
+      image: ASSETS.YARIA_ECOSYSTEM.YOUTH_ROBOTICS_TEAM,
+      tag: 'Gender Parity'
     }
   ];
 
@@ -198,7 +208,7 @@ export default function Impact() {
 
             {/* Province Selector Tabs */}
             <div className="flex flex-wrap gap-2">
-              {Object.keys(provinceData).map(prov => (
+              {availableProvinces.map(prov => (
                 <button
                   key={prov}
                   onClick={() => setActiveProvince(prov)}
@@ -214,58 +224,71 @@ export default function Impact() {
             </div>
           </div>
 
-          {/* Active Province Detail Card */}
-          {provinceData[activeProvince] && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-              <div className="lg:col-span-7 space-y-5">
-                <div className="flex items-center gap-3">
-                  <span className="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-black uppercase">
-                    {provinceData[activeProvince].schools}
-                  </span>
-                  <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
-                    {provinceData[activeProvince].students}
-                  </span>
-                </div>
+          {/* Active Province Live Database Breakdown */}
+          {(() => {
+            const isAll = activeProvince === 'All Provinces';
+            const stat = isAll
+              ? {
+                  chapters: chapterList.length,
+                  members: memberCount,
+                  institutions: chapterList.slice(0, 6).map(c => c.institution_or_community).filter(Boolean)
+                }
+              : provinceStats[activeProvince] || { chapters: 0, members: 0, institutions: [] };
 
-                <h3 className="text-2xl sm:text-3xl font-black text-white">
-                  {activeProvince} Chapter Hub
-                </h3>
-
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  {provinceData[activeProvince].highlight}
-                </p>
-
-                <div className="space-y-2 pt-2">
-                  <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider">
-                    Key Practical Projects Deployed:
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {provinceData[activeProvince].projects.map((proj, idx) => (
-                      <div key={idx} className="p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-xs font-bold text-slate-200 flex items-center space-x-2">
-                        <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
-                        <span className="truncate">{proj}</span>
-                      </div>
-                    ))}
+            return (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-5">
+                  <div className="flex items-center gap-3">
+                    <span className="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-black uppercase">
+                      {stat.chapters} Registered Chapters
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold">
+                      {stat.members} Registered Members
+                    </span>
                   </div>
+
+                  <h3 className="text-2xl sm:text-3xl font-black text-white">
+                    {activeProvince} Network
+                  </h3>
+
+                  {stat.institutions.length > 0 ? (
+                    <div className="space-y-2 pt-2">
+                      <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider">
+                        Registered Chapter Institutions:
+                      </h4>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {stat.institutions.slice(0, 6).map((inst, idx) => (
+                          <div key={idx} className="p-3 bg-slate-950/80 border border-slate-800 rounded-xl text-xs font-bold text-slate-200 flex items-center space-x-2">
+                            <CheckCircle2 className="w-4 h-4 text-cyan-400 shrink-0" />
+                            <span className="truncate">{inst}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-300 leading-relaxed">
+                      No chapters or hubs recorded in this scope yet. Schools, universities, and community hubs can register to get started.
+                    </p>
+                  )}
+                </div>
+
+                <div className="lg:col-span-5 p-6 bg-slate-950/90 rounded-3xl border border-slate-800/80 space-y-4 text-center">
+                  <Globe className="w-12 h-12 text-cyan-400 mx-auto" />
+                  <h4 className="text-lg font-black text-white">Start a Club in Your School</h4>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    We provide free curriculum modules, patron onboarding, and support for school and community chapters.
+                  </p>
+                  <Link
+                    to="/chapters"
+                    className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition"
+                  >
+                    <span>Register School Chapter</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
                 </div>
               </div>
-
-              <div className="lg:col-span-5 p-6 bg-slate-950/90 rounded-3xl border border-slate-800/80 space-y-4 text-center">
-                <Globe className="w-12 h-12 text-cyan-400 mx-auto" />
-                <h4 className="text-lg font-black text-white">Start a Club in Your School</h4>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  We provide free curriculum modules, patron onboarding, and hardware starter kits to certified patron schools.
-                </p>
-                <Link
-                  to="/chapters"
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl shadow-md transition"
-                >
-                  <span>Register School Chapter</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-              </div>
-            </div>
-          )}
+            );
+          })()}
         </section>
 
         {/* SECTION 3: VISUAL IMPACT STORIES */}

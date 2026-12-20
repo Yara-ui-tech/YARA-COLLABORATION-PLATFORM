@@ -19,9 +19,34 @@ const server = http.createServer(app);
 
 const PORT = process.env.PORT || 5000;
 
+const configuredAllowedOrigins = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+const isOriginAllowed = (origin?: string): boolean => {
+  if (!origin) return true;
+  if (configuredAllowedOrigins.length > 0) {
+    return configuredAllowedOrigins.includes(origin);
+  }
+  return (
+    origin.startsWith('http://localhost:') ||
+    origin.startsWith('http://127.0.0.1:') ||
+    origin.endsWith('.yaria.tech') ||
+    origin === 'https://yaria.tech' ||
+    origin.endsWith('.vercel.app')
+  );
+};
+
 // Middleware
 app.use(cors({
-  origin: '*',
+  origin: (origin, callback) => {
+    if (isOriginAllowed(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error('Origin not allowed by CORS policy'));
+    }
+  },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
@@ -39,7 +64,13 @@ app.use((req: Request, _res: Response, next) => {
 // Real-Time Socket.IO Server
 const io = new SocketIOServer(server, {
   cors: {
-    origin: '*',
+    origin: (origin, callback) => {
+      if (isOriginAllowed(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Origin not allowed by Socket.IO CORS policy'));
+      }
+    },
     methods: ['GET', 'POST']
   }
 });

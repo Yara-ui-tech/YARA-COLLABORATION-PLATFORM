@@ -4,11 +4,16 @@ import {
   Link as LinkIcon, Calendar, Users, Building2, HelpCircle, X,
   Lock, ShieldCheck, ShieldAlert, Key, UserCheck, Check,
   DollarSign, PieChart, Landmark, Layers, FileSpreadsheet,
-  Globe, Clock, MapPin, CheckSquare, ListChecks
+  Globe, Clock, MapPin, CheckSquare, ListChecks, School
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Chapter, ReportPeriodType, ChapterReportCategory, ChapterLeader } from '../../types/chapters';
 import { submitChapterReport, verifyLeadershipAuthorization, formatRoleName } from '../../services/chaptersService';
+import {
+  buildSecretaryReportTemplate,
+  downloadReportDocument,
+  formatOfficialReportTitle,
+} from '../../utils/chapterReportAutomation';
 
 interface SecretaryReportModalProps {
   chapters: Chapter[];
@@ -65,6 +70,7 @@ export default function SecretaryReportModal({
     activities_undertaken: '',
     attendance_count: 25,
     hardware_projects_update: '',
+    successes_achieved: '',
     challenges_and_needs: '',
     report_document_url: '',
     financial_statement_url: '',
@@ -167,8 +173,23 @@ export default function SecretaryReportModal({
       return;
     }
 
-    if (!formData.report_title.trim() || !formData.report_document_url.trim()) {
-      setErrorMsg('Please provide a report title and the full cloud document URL.');
+    if (!formData.report_title.trim() && selectedChapter) {
+      formData.report_title = formatOfficialReportTitle(
+        selectedChapter.name,
+        formData.period_type,
+        new Date().getFullYear(),
+        formData.period_date
+      );
+    }
+
+    if (
+      !formData.report_document_url.trim() &&
+      !formData.executive_summary.trim() &&
+      !formData.activities_undertaken.trim() &&
+      !formData.successes_achieved.trim() &&
+      !formData.challenges_and_needs.trim()
+    ) {
+      setErrorMsg('Please write your report details (activities, successes, or challenges) or attach a cloud document URL.');
       return;
     }
 
@@ -211,6 +232,7 @@ export default function SecretaryReportModal({
           activities_undertaken: formData.activities_undertaken,
           attendance_count: Number(formData.attendance_count) || 0,
           hardware_projects_update: formData.hardware_projects_update,
+          successes_achieved: formData.successes_achieved,
           challenges_and_needs: formData.challenges_and_needs,
           report_document_url: formData.report_document_url,
           financial_statement_url: formData.financial_statement_url || formData.report_document_url,
@@ -407,6 +429,30 @@ export default function SecretaryReportModal({
                 </option>
               ))}
             </select>
+            {selectedChapter && (
+              <div className="flex items-center space-x-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                {selectedChapter.logo_url ? (
+                  <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shrink-0">
+                    <img
+                      src={selectedChapter.logo_url}
+                      alt={`${selectedChapter.name} School Logo`}
+                      className="max-w-full max-h-full object-contain"
+                      referrerPolicy="no-referrer"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0">
+                    <School className="w-5 h-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-black text-slate-900 truncate">{selectedChapter.name}</p>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {selectedChapter.institution_or_community} • {selectedChapter.province}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* LEADERSHIP VERIFICATION BOX */}
@@ -586,11 +632,12 @@ export default function SecretaryReportModal({
                     </>
                   ) : (
                     <>
-                      <option value="monthly">Monthly Progress</option>
+                      <option value="weekly">Weekly Report</option>
+                      <option value="monthly">Monthly Report</option>
                       <option value="quarterly">Quarterly Audit</option>
                       <option value="special_event">Special Event</option>
                       <option value="project_milestone">Project Milestone</option>
-                      <option value="annual">Annual Summary</option>
+                      <option value="annual">Annual Report</option>
                     </>
                   )}
                 </select>
@@ -1014,7 +1061,7 @@ export default function SecretaryReportModal({
 
                 <div className="space-y-2">
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    Challenges & Required National Support
+                    Challenges Faced &amp; Required Support
                   </label>
                   <input
                     type="text"
@@ -1024,6 +1071,62 @@ export default function SecretaryReportModal({
                     className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl py-3 px-4 text-xs font-medium text-slate-900"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-emerald-800 uppercase tracking-wider">
+                    What Succeeded (Key Wins &amp; Achievements) *
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {selectedChapter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const year = new Date().getFullYear();
+                          const generatedTitle = formatOfficialReportTitle(
+                            selectedChapter.name,
+                            formData.period_type,
+                            year,
+                            formData.period_date
+                          );
+                          setFormData(prev => ({ ...prev, report_title: generatedTitle }));
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold cursor-pointer"
+                      >
+                        Auto-fill Official Title
+                      </button>
+                    )}
+                    {selectedChapter && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const year = new Date().getFullYear();
+                          const tpl = buildSecretaryReportTemplate(
+                            selectedChapter.name,
+                            formData.period_type,
+                            year,
+                            formData.period_date
+                          );
+                          downloadReportDocument(
+                            `${formatOfficialReportTitle(selectedChapter.name, formData.period_type, year, formData.period_date)}_Template`,
+                            tpl
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                      >
+                        Download Report Template
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <textarea
+                  rows={3}
+                  value={formData.successes_achieved}
+                  onChange={e => setFormData({ ...formData, successes_achieved: e.target.value })}
+                  placeholder="List everything that succeeded this week/month (workshops completed, prototypes built, student wins, partnerships)..."
+                  className="w-full bg-emerald-50/40 border-2 border-emerald-200 rounded-2xl py-3 px-4 text-xs font-medium text-slate-900 focus:border-emerald-600 outline-none resize-none"
+                />
               </div>
             </>
           )}

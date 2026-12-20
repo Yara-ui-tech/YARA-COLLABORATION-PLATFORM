@@ -30,6 +30,7 @@ import { DynamicSectionRenderer } from '../components/DynamicSectionRenderer';
 import { OrganizationPost } from '../types/organizationPosts';
 import { getOrganizationPosts } from '../services/organizationPostsService';
 import { getLiveTotalModulesCount } from '../services/unifiedCourseService';
+import { supabase } from '../lib/supabase';
 import { likesService } from '../services/likesService';
 import { useAuth } from '../components/AuthContext';
 import { YARA_OFFICIAL_DOMAIN } from '../types/certificateDesigner';
@@ -38,6 +39,10 @@ export default function Home() {
   const { user, profile } = useAuth();
   const [recentPosts, setRecentPosts] = useState<OrganizationPost[]>([]);
   const [moduleCount, setModuleCount] = useState<number>(0);
+  const [liveStats, setLiveStats] = useState<{ members: number | null; chaptersAndHubs: number | null }>({
+    members: null,
+    chaptersAndHubs: null
+  });
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
   const showEconetExpo = isEconetExpoActive();
   const userEmail = (user?.email || profile?.email || '').toLowerCase().trim();
@@ -73,8 +78,20 @@ export default function Home() {
 
     async function loadModuleStats() {
       try {
-        const count = await getLiveTotalModulesCount();
+        const [count, profRes, chapRes, hubRes] = await Promise.all([
+          getLiveTotalModulesCount(),
+          supabase.from('profiles').select('id', { count: 'exact', head: true }),
+          supabase.from('chapters').select('id', { count: 'exact', head: true }),
+          supabase.from('school_digital_hubs').select('id', { count: 'exact', head: true })
+        ]);
         setModuleCount(count);
+        const membersCount = typeof profRes.count === 'number' ? profRes.count : null;
+        const chCount = typeof chapRes.count === 'number' ? chapRes.count : 0;
+        const hbCount = typeof hubRes.count === 'number' ? hubRes.count : 0;
+        setLiveStats({
+          members: membersCount,
+          chaptersAndHubs: typeof chapRes.count === 'number' || typeof hubRes.count === 'number' ? chCount + hbCount : null
+        });
       } catch {}
     }
 
@@ -176,15 +193,19 @@ export default function Home() {
             </Link>
           </div>
 
-          {/* Executive Impact Telemetry Strip */}
+          {/* Executive Impact Telemetry Strip (Real Live Database Metrics) */}
           <div className="pt-12 grid grid-cols-2 md:grid-cols-4 gap-6 max-w-4xl mx-auto border-t border-white/10 text-left">
             <div>
-              <p className="text-3xl font-black text-white tracking-tight">1,200+</p>
-              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Innovators Reached</p>
+              <p className="text-3xl font-black text-white tracking-tight">
+                {liveStats.members !== null ? liveStats.members : 'Live'}
+              </p>
+              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Registered Members</p>
             </div>
             <div>
-              <p className="text-3xl font-black text-white tracking-tight">14+</p>
-              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Provincial Hubs</p>
+              <p className="text-3xl font-black text-white tracking-tight">
+                {liveStats.chaptersAndHubs !== null ? liveStats.chaptersAndHubs : 'Live'}
+              </p>
+              <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">Chapters &amp; Digital Hubs</p>
             </div>
             <div>
               <p className="text-3xl font-black text-[#F5D77B] tracking-tight">50 / 50</p>
@@ -192,7 +213,7 @@ export default function Home() {
             </div>
             <div>
               <p className="text-3xl font-black text-cyan-300 tracking-tight">
-                {moduleCount > 0 ? `${moduleCount}+` : 'QR'}
+                {moduleCount > 0 ? `${moduleCount}` : 'QR'}
               </p>
               <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold mt-0.5">
                 {moduleCount > 0 ? 'Accredited Modules' : 'Verified Credentials'}

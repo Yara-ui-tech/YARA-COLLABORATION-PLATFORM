@@ -38,9 +38,13 @@ import EducatorCertificateModal from '../events/EducatorCertificateModal';
 import CertificateSettingsModal from './CertificateSettingsModal';
 import IndividualCertificateEditModal from './IndividualCertificateEditModal';
 import BootcampDocumentsAdminSection from './BootcampDocumentsAdminSection';
+import SignedUpTeachersDirectory from './SignedUpTeachersDirectory';
+import { useAuth } from '../AuthContext';
 
 export default function EventRegistrationsAdminTab() {
-  const [adminSubTab, setAdminSubTab] = useState<'participants' | 'bootcamp_docs'>('participants');
+  const { user, profile } = useAuth();
+  const adminEmail = profile?.email || user?.email || 'admin@yaria.tech';
+  const [adminSubTab, setAdminSubTab] = useState<'participants' | 'teachers' | 'bootcamp_docs'>('participants');
   const [registrations, setRegistrations] = useState<EventRegistration[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -506,6 +510,18 @@ export default function EventRegistrationsAdminTab() {
         </button>
 
         <button
+          onClick={() => setAdminSubTab('teachers')}
+          className={`px-5 py-3 font-bold text-xs flex items-center space-x-2 border-b-2 transition-all cursor-pointer ${
+            adminSubTab === 'teachers'
+              ? 'border-indigo-600 text-indigo-700 bg-indigo-50/50'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <School className="w-4 h-4" />
+          <span>All Signed-Up Teachers (Grant AI Cert)</span>
+        </button>
+
+        <button
           onClick={() => setAdminSubTab('bootcamp_docs')}
           className={`px-5 py-3 font-bold text-xs flex items-center space-x-2 border-b-2 transition-all cursor-pointer ${
             adminSubTab === 'bootcamp_docs'
@@ -520,6 +536,23 @@ export default function EventRegistrationsAdminTab() {
 
       {adminSubTab === 'bootcamp_docs' ? (
         <BootcampDocumentsAdminSection />
+      ) : adminSubTab === 'teachers' ? (
+        <SignedUpTeachersDirectory
+          existingRegistrations={registrations}
+          adminEmail={adminEmail}
+          onGrantedCertificate={(newReg, certData) => {
+            setRegistrations(prev => {
+              const exists = prev.some(r => r.id === newReg.id);
+              return exists ? prev.map(r => (r.id === newReg.id ? newReg : r)) : [newReg, ...prev];
+            });
+            setSelectedCertificate(certData);
+            setShowCertificateModal(true);
+          }}
+          onViewCertificate={(certData) => {
+            setSelectedCertificate(certData);
+            setShowCertificateModal(true);
+          }}
+        />
       ) : (
         <>
           {/* Google Meet & Live Room Configuration Card */}

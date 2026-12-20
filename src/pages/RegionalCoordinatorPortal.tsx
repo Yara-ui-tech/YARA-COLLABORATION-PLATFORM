@@ -35,6 +35,7 @@ import {
 } from '../services/yariaEcosystemService';
 import { useAuth } from '../components/AuthContext';
 import { ASSETS } from '../constants/assets';
+import RegionalMembersAndEventsPanel from '../components/regional/RegionalMembersAndEventsPanel';
 
 const ZIMBABWE_PROVINCES = [
   'Mashonaland West',
@@ -649,6 +650,18 @@ export default function RegionalCoordinatorPortal() {
             </div>
           </div>
         </div>
+
+        <RegionalMembersAndEventsPanel
+          actor={{
+            ...actor,
+            name: profile?.display_name || user?.email || actor.label,
+            email: profile?.email || user?.email || '',
+            school: profile?.school_institution || undefined,
+          }}
+          provinces={ZIMBABWE_PROVINCES}
+          defaultProvince={profile?.province || 'Harare'}
+          defaultDistrict={profile?.district || ''}
+        />
       </div>
     </div>
   );

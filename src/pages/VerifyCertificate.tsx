@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useParams, Link } from 'react-router-dom';
-import { 
-  ShieldCheck, 
-  CheckCircle2, 
-  XCircle, 
-  Search, 
-  Award, 
-  Calendar, 
-  User, 
-  BookOpen, 
+import {
+  ShieldCheck,
+  CheckCircle2,
+  XCircle,
+  Search,
+  Award,
+  Calendar,
+  User,
+  BookOpen,
   ArrowLeft,
   Printer,
   Lock,
@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { 
-  lookupAnyVerifiableCertificate, 
+import {
+  lookupAnyVerifiableCertificate,
   VerifiableGreatLearningCertificate,
   getLinkedInAddCertificationUrl
 } from '../services/greatLearningCertService';
@@ -268,13 +268,12 @@ export default function VerifyCertificate() {
                       <div className="max-w-2xl mx-auto rounded-3xl overflow-hidden border-2 border-slate-800 bg-slate-950 shadow-2xl">
                         {/* Status Banner */}
                         <div
-                          className={`px-6 py-4 flex flex-wrap items-center justify-between gap-3 ${
-                            isActive
-                              ? 'bg-emerald-950/80 border-b border-emerald-500/40'
-                              : isExpired
+                          className={`px-6 py-4 flex flex-wrap items-center justify-between gap-3 ${isActive
+                            ? 'bg-emerald-950/80 border-b border-emerald-500/40'
+                            : isExpired
                               ? 'bg-amber-950/80 border-b border-amber-500/40'
                               : 'bg-red-950/80 border-b border-red-500/40'
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center gap-3">
                             {isActive ? (
@@ -287,29 +286,28 @@ export default function VerifyCertificate() {
                                 {isActive
                                   ? 'Verified Official YARA Member'
                                   : isExpired
-                                  ? 'Membership Card Expired'
-                                  : isRevoked
-                                  ? 'Membership Card Revoked'
-                                  : 'Membership Card Suspended'}
+                                    ? 'Membership Card Expired'
+                                    : isRevoked
+                                      ? 'Membership Card Revoked'
+                                      : 'Membership Card Suspended'}
                               </h3>
                               <p className="text-[11px] text-slate-300">
                                 {isActive
                                   ? 'Authenticated live against the Young Africans Robotics Association registry.'
                                   : isExpired
-                                  ? 'This membership card has passed its validity date and requires renewal.'
-                                  : c.revoked_reason || 'This card is no longer valid for official YARA identification.'}
+                                    ? 'This membership card has passed its validity date and requires renewal.'
+                                    : c.revoked_reason || 'This card is no longer valid for official YARA identification.'}
                               </p>
                             </div>
                           </div>
 
                           <span
-                            className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest ${
-                              isActive
-                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                                : isExpired
+                            className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest ${isActive
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                              : isExpired
                                 ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
                                 : 'bg-red-500/20 text-red-300 border border-red-400/40'
-                            }`}
+                              }`}
                           >
                             {st}
                           </span>
@@ -585,8 +583,8 @@ export default function VerifyCertificate() {
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    <EducatorCertificate 
-                      data={educatorCertificate} 
+                    <EducatorCertificate
+                      data={educatorCertificate}
                       showPrintActions={true}
                     />
                   </div>

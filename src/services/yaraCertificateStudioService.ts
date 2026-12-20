@@ -935,6 +935,65 @@ export async function deleteDesignerTemplate(id: string): Promise<void> {
   } catch {}
 }
 
+/**
+ * Bulk template layout sync: applies a template's exact visual layout, borders,
+ * fonts, colours, logo, seal, signatures, and layer positions onto every matching
+ * certificate while preserving each recipient's personal dynamic details
+ * (name, institution/province, serial number, verification URL, issue date).
+ */
+export async function syncTemplateLayoutToCertificates(
+  template: YaraDesignerTemplate,
+  options?: {
+    scope?: 'category' | 'all';
+    includeLocked?: boolean;
+    updatedBy?: string;
+  }
+): Promise<{ updatedCount: number; skippedLockedCount: number; updatedRecords: YaraCertificateRecord[] }> {
+  const scope = options?.scope || 'category';
+  const includeLocked = Boolean(options?.includeLocked);
+  const allRecords = await listStudioCertificates();
+
+  let updatedCount = 0;
+  let skippedLockedCount = 0;
+  const updatedRecords: YaraCertificateRecord[] = [];
+  const nowIso = new Date().toISOString();
+
+  for (const record of allRecords) {
+    if (scope === 'category' && record.category !== template.category) {
+      continue;
+    }
+    if (record.is_locked && !includeLocked) {
+      skippedLockedCount += 1;
+      continue;
+    }
+
+    const syncedDesign = populateDesignWithRecord(template.design_json, {
+      recipientName: record.recipient_name,
+      institution: record.institution,
+      province: record.province,
+      programme: record.programme_title,
+      certificateTitle: record.certificate_title,
+      achievement: record.achievement_summary,
+      certificateNumber: record.certificate_number,
+      issueDate: record.issue_date,
+      hideInstitution: record.hide_institution,
+    });
+
+    const nextRecord: YaraCertificateRecord = {
+      ...record,
+      design_json: syncedDesign,
+      updated_at: nowIso,
+      updated_by: options?.updatedBy || record.updated_by,
+    };
+
+    await saveStudioCertificate(nextRecord);
+    updatedRecords.push(nextRecord);
+    updatedCount += 1;
+  }
+
+  return { updatedCount, skippedLockedCount, updatedRecords };
+}
+
 /* ============================================================================
  * CERTIFICATES CRUD (Supabase + Local fallback)
  * ============================================================================ */

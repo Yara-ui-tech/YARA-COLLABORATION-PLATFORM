@@ -20,7 +20,7 @@ import Breadcrumbs from '../components/Breadcrumbs';
 import { cn } from '../lib/utils';
 
 export default function Chapters() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
 
   const [chapters, setChapters] = useState<Chapter[]>([]);
@@ -465,18 +465,37 @@ export default function Chapters() {
 
                     {/* Content */}
                     <div className="p-6 space-y-3">
-                      <div>
-                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                          {chapter.institution_or_community}
-                        </span>
-                        <h3 className="font-black text-slate-900 text-lg group-hover:text-indigo-600 transition-colors line-clamp-2">
-                          {chapter.name}
-                        </h3>
-                        {chapter.motto && (
-                          <p className="text-[11px] text-indigo-500 italic mt-0.5">
-                            &ldquo;{chapter.motto}&rdquo;
-                          </p>
+                      <div className="flex items-start space-x-3">
+                        {chapter.logo_url ? (
+                          <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shrink-0 shadow-2xs">
+                            <img
+                              src={chapter.logo_url}
+                              alt={`${chapter.name} School Logo`}
+                              className="max-w-full max-h-full object-contain"
+                              referrerPolicy="no-referrer"
+                            />
+                          </div>
+                        ) : (
+                          <div
+                            className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0"
+                            title="No school logo uploaded yet"
+                          >
+                            <School className="w-5 h-5" />
+                          </div>
                         )}
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block truncate">
+                            {chapter.institution_or_community}
+                          </span>
+                          <h3 className="font-black text-slate-900 text-lg group-hover:text-indigo-600 transition-colors line-clamp-2">
+                            {chapter.name}
+                          </h3>
+                          {chapter.motto && (
+                            <p className="text-[11px] text-indigo-500 italic mt-0.5">
+                              &ldquo;{chapter.motto}&rdquo;
+                            </p>
+                          )}
+                        </div>
                       </div>
 
                       {/* Provincial Hierarchy Note */}
@@ -696,7 +715,7 @@ export default function Chapters() {
           <ChapterDetailModal
             chapter={selectedChapter}
             isAdmin={isAdmin}
-            currentUserEmail={profile?.email}
+            currentUserEmail={profile?.email || user?.email}
             onClose={() => setSelectedChapter(null)}
             onOpenReportModal={(chap) => handleOpenReportModal(chap)}
             onChapterUpdated={(updatedChap) => {
@@ -717,7 +736,7 @@ export default function Chapters() {
           <SecretaryReportModal
             chapters={chapters}
             preselectedChapter={reportChapter}
-            currentUserEmail={profile?.email}
+            currentUserEmail={profile?.email || user?.email}
             currentUserName={profile?.display_name}
             isAdmin={isAdmin}
             onClose={() => {

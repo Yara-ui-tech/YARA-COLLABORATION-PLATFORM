@@ -433,8 +433,8 @@ export default function ExpoShowcase() {
                 {/* Metrics Strip */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                   {[
-                    { value: '1,200+', label: 'Learners & Educators Reached', sub: 'Practical Robotics & AI Bootcamps' },
-                    { value: '14+', label: 'Active Provincial Hubs', sub: 'Headquartered at CUT, scaling nationwide' },
+                    { value: 'Zimbabwe & Beyond', label: 'Active Chapter Network', sub: 'High Schools, Universities & Community Hubs' },
+                    { value: 'Rural & Urban', label: 'Offline & Shared-PC Ready', sub: 'Zero smartphone or email needed in school labs' },
                     { value: '50 / 50', label: 'Gender Parity Standard', sub: 'Equal girl & boy engineering teams' },
                     { value: '100%', label: 'Verifiable Credentials', sub: 'Online short courses + QR validation' }
                   ].map(stat => (

@@ -56,8 +56,24 @@ import {
 } from '../src/services/idCardManagementService';
 import {
   createDefaultYaraDesign,
-  populateDesignWithRecord
+  populateDesignWithRecord,
+  saveStudioCertificate,
+  syncTemplateLayoutToCertificates
 } from '../src/services/yaraCertificateStudioService';
+import {
+  canUserManageChapterBranding,
+  detectLogoFormatFromBytes
+} from '../src/utils/chapterLogoUpload';
+import {
+  canActorApproveEventProposal,
+  determineInitialEventApprovalStatus,
+  filterMembersForCoordinatorScope
+} from '../src/services/regionalEventApprovalService';
+import {
+  buildSecretaryReportTemplate,
+  compileAnnualChapterReport,
+  formatOfficialReportTitle
+} from '../src/utils/chapterReportAutomation';
 
 async function runTests() {
   let passed = 0;
@@ -437,7 +453,201 @@ async function runTests() {
     }
   });
 
-  console.log(`\n🎉 Completed YARIA Ecosystem Automated Suite: ${passed}/9 tests passed.`);
+  // 9. Chapter Logo Magic-Byte Validation & Per-Chapter Leader Permissions
+  await test('Chapter logo magic-byte validation rejects fake extensions and enforces leader scope', () => {
+    assert.equal(detectLogoFormatFromBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'png');
+    assert.equal(detectLogoFormatFromBytes(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])), 'jpeg');
+    assert.equal(
+      detectLogoFormatFromBytes(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])),
+      'webp'
+    );
+    // Fake text file renamed to .png
+    assert.equal(detectLogoFormatFromBytes(new Uint8Array([0x3c, 0x73, 0x63, 0x72, 0x69, 0x70, 0x74])), null);
+
+    const chapter = {
+      id: 'chap-harare-01',
+      leaders: [
+        { id: 'l1', name: 'Approved Lead', email: 'lead@harare.edu.zw', role: 'secretary' as const, is_approved_by_admin: true },
+        { id: 'l2', name: 'Unapproved Lead', email: 'pending@harare.edu.zw', role: 'secretary' as const, is_approved_by_admin: false },
+      ],
+    };
+    assert.equal(canUserManageChapterBranding(chapter, { email: 'lead@harare.edu.zw', isAdmin: false }), true);
+    assert.equal(canUserManageChapterBranding(chapter, { email: 'other@bulawayo.edu.zw', isAdmin: false }), false);
+    assert.equal(canUserManageChapterBranding(chapter, { email: 'pending@harare.edu.zw', isAdmin: false }), false);
+    assert.equal(canUserManageChapterBranding(chapter, { email: 'admin@yaria.tech', isAdmin: true }), true);
+  });
+
+  // 10. Regional Coordinator Strict Member Scoping
+  await test('Regional coordinators only see members inside their own province or district', () => {
+    const members = [
+      { id: 'm1', display_name: 'Harare Member', province: 'Harare', district: 'Harare Central' },
+      { id: 'm2', display_name: 'Chitungwiza Member', province: 'Harare', district: 'Chitungwiza' },
+      { id: 'm3', display_name: 'Bulawayo Member', province: 'Bulawayo', district: 'Bulawayo Central' },
+    ];
+    const provVisible = filterMembersForCoordinatorScope(members, { level: 'provincial', province: 'Harare' });
+    assert.equal(provVisible.length, 2);
+    assert.ok(provVisible.every(m => m.province === 'Harare'));
+
+    const distVisible = filterMembersForCoordinatorScope(members, {
+      level: 'district',
+      province: 'Harare',
+      district: 'Chitungwiza',
+    });
+    assert.equal(distVisible.length, 1);
+    assert.equal(distVisible[0].id, 'm2');
+
+    const natVisible = filterMembersForCoordinatorScope(members, { level: 'national' });
+    assert.equal(natVisible.length, 3);
+  });
+
+  // 11. Hierarchical Event Approval Workflow
+  await test('District events require provincial approval and provincial events require national approval', () => {
+    assert.equal(determineInitialEventApprovalStatus('district'), 'pending_provincial_approval');
+    assert.equal(determineInitialEventApprovalStatus('chapter'), 'pending_provincial_approval');
+    assert.equal(determineInitialEventApprovalStatus('provincial'), 'pending_national_approval');
+    assert.equal(determineInitialEventApprovalStatus('national'), 'approved');
+
+    const districtReq = { approval_status: 'pending_provincial_approval' as const, province: 'Harare', district: 'Chitungwiza' };
+    const provReq = { approval_status: 'pending_national_approval' as const, province: 'Harare' };
+
+    assert.equal(canActorApproveEventProposal({ level: 'provincial', province: 'Harare' }, districtReq), true);
+    assert.equal(canActorApproveEventProposal({ level: 'provincial', province: 'Bulawayo' }, districtReq), false);
+    assert.equal(canActorApproveEventProposal({ level: 'provincial', province: 'Harare' }, provReq), false);
+    assert.equal(canActorApproveEventProposal({ level: 'national' }, provReq), true);
+  });
+
+  // 12. Automated Weekly/Monthly/Annual Chapter Reports & Template
+  await test('Automated report naming, template generation, and annual report compilation work end-to-end', () => {
+    assert.equal(
+      formatOfficialReportTitle('Harare Chapter', 'weekly', 2026, 'Week 12'),
+      '2026 Harare Chapter — Weekly Report (Week 12)'
+    );
+    const tpl = buildSecretaryReportTemplate('Harare Chapter', 'monthly', 2026, 'March');
+    assert.ok(tpl.includes('What Succeeded'));
+    assert.ok(tpl.includes('Challenges Faced'));
+
+    const compiled = compileAnnualChapterReport(
+      'Harare Chapter',
+      2026,
+      [
+        {
+          id: 'r1',
+          chapter_id: 'ch1',
+          chapter_name: 'Harare Chapter',
+          chapter_category: 'university',
+          report_title: '2026 Harare Chapter — Weekly Report (Week 1)',
+          period_type: 'weekly',
+          period_date: '2026-W01',
+          submitted_by_name: 'Sec A',
+          submitted_by_role: 'Secretary',
+          submitted_by_email: 'sec@test.zw',
+          submitted_at: '2026-01-07T08:00:00Z',
+          executive_summary: 'Bootcamp kickoff.',
+          activities_undertaken: 'Hosted Arduino intro.',
+          successes_achieved: '45 students built blinking LEDs.',
+          challenges_and_needs: 'Need more breadboards.',
+          attendance_count: 45,
+          report_document_url: '',
+          status: 'submitted',
+        },
+        {
+          id: 'r2',
+          chapter_id: 'ch1',
+          chapter_name: 'Harare Chapter',
+          chapter_category: 'university',
+          report_title: '2026 Harare Chapter — Monthly Report (January)',
+          period_type: 'monthly',
+          period_date: '2026-01',
+          submitted_by_name: 'Sec A',
+          submitted_by_role: 'Secretary',
+          submitted_by_email: 'sec@test.zw',
+          submitted_at: '2026-01-31T08:00:00Z',
+          executive_summary: 'January summary.',
+          successes_achieved: 'Partnered with 2 schools.',
+          challenges_and_needs: 'Intermittent Wi-Fi.',
+          attendance_count: 60,
+          report_document_url: '',
+          status: 'submitted',
+        },
+      ],
+      [
+        {
+          id: 'a1',
+          event_id: 'e1',
+          event_title: 'Harare Robotics Demo',
+          event_date: '2026-02-10',
+          province: 'Harare',
+          category: 'Workshop',
+          approval_status: 'approved',
+          attendance_count: 80,
+          successes_summary: 'Strong turnout.',
+          challenges_summary: 'Power cut in afternoon.',
+          logged_by_name: 'Provincial Coord',
+          logged_at: '2026-02-10T10:00:00Z',
+        },
+      ]
+    );
+
+    assert.equal(compiled.weeklyReportsCount, 1);
+    assert.equal(compiled.monthlyReportsCount, 1);
+    assert.equal(compiled.totalAttendance, 105);
+    assert.equal(compiled.auditedEvents.length, 1);
+    assert.ok(compiled.markdownDocument.includes('45 students built blinking LEDs.'));
+    assert.ok(compiled.markdownDocument.includes('Need more breadboards.'));
+    assert.ok(compiled.markdownDocument.includes('Harare Robotics Demo'));
+  });
+
+  // 13. Bulk Certificate Template Layout Sync
+  await test('Bulk template layout sync updates unlocked certificates while preserving recipient details', async () => {
+    const baseDesign = createDefaultYaraDesign({ category: 'ai-for-educators' });
+    const unlockedCert = await saveStudioCertificate({
+      id: 'bulk-sync-1',
+      certificate_number: 'YARA-AI-EDU-2026-TEST1',
+      category: 'ai-for-educators',
+      recipient_name: 'Rudo Moyo',
+      institution: 'Test School',
+      province: 'Harare',
+      programme_title: 'AI for Educators',
+      achievement_summary: 'Completed AI workshop',
+      issue_date: '20 December 2026',
+      status: 'valid',
+      is_locked: false,
+      verification_url: 'https://www.yaria.tech/verify/YARA-AI-EDU-2026-TEST1',
+      design_json: baseDesign,
+      created_by: 'admin@yaria.tech',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+    const lockedCert = await saveStudioCertificate({
+      ...unlockedCert,
+      id: 'bulk-sync-2',
+      certificate_number: 'YARA-AI-EDU-2026-TEST2',
+      recipient_name: 'Locked User',
+      is_locked: true,
+    });
+
+    const updatedTemplateDesign = createDefaultYaraDesign({ category: 'ai-for-educators' });
+    const result = await syncTemplateLayoutToCertificates(
+      {
+        id: 'tpl-bulk-test',
+        name: 'Updated AI Educators Template',
+        category: 'ai-for-educators',
+        programme_code: 'AI-EDU',
+        design_json: updatedTemplateDesign,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+      { scope: 'category', includeLocked: false, updatedBy: 'admin@yaria.tech' }
+    );
+
+    assert.equal(result.updatedCount, 1);
+    assert.equal(result.skippedLockedCount, 1);
+    assert.equal(result.updatedRecords[0].recipient_name, 'Rudo Moyo');
+    assert.equal(result.updatedRecords[0].certificate_number, 'YARA-AI-EDU-2026-TEST1');
+    assert.equal(lockedCert.is_locked, true);
+  });
+
+  console.log(`\n🎉 Completed YARIA Ecosystem Automated Suite: ${passed}/14 tests passed.`);
 }
 
 runTests();

@@ -46,6 +46,7 @@ import {
   parseBulkRecipientsCsv,
   populateDesignWithRecord,
   saveStudioCertificate,
+  syncTemplateLayoutToCertificates,
   updateStudioCertificateFlags
 } from '../../services/yaraCertificateStudioService';
 import {
@@ -98,6 +99,40 @@ export default function YaraCertificateStudioHub() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [syncingTemplateId, setSyncingTemplateId] = useState<string | null>(null);
+
+  const handleBulkSyncTemplate = async (
+    tpl: YaraDesignerTemplate,
+    scope: 'category' | 'all'
+  ) => {
+    const scopeLabel =
+      scope === 'all'
+        ? 'ALL certificates across every category'
+        : `all "${getCategoryMeta(tpl.category).label}" certificates`;
+    const confirmed = window.confirm(
+      `Apply the layout of "${tpl.name}" to ${scopeLabel}?\n\nEach recipient's name, school/province, serial number, QR code, and issue date will be preserved. Locked certificates are skipped unless unlocked.`
+    );
+    if (!confirmed) return;
+
+    setSyncingTemplateId(tpl.id);
+    try {
+      const result = await syncTemplateLayoutToCertificates(tpl, {
+        scope,
+        includeLocked: false,
+        updatedBy: adminEmail,
+      });
+      const updatedMap = new Map(result.updatedRecords.map(r => [r.id, r]));
+      setCertificates(prev => prev.map(c => updatedMap.get(c.id) || c));
+      setNotice(
+        `Bulk layout sync complete: ${result.updatedCount} certificate(s) updated to match "${tpl.name}"` +
+          (result.skippedLockedCount > 0 ? ` (${result.skippedLockedCount} locked skipped).` : '.')
+      );
+    } catch (err: any) {
+      setNotice(err?.message || 'Bulk template sync failed.');
+    } finally {
+      setSyncingTemplateId(null);
+    }
+  };
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -993,22 +1028,23 @@ export default function YaraCertificateStudioHub() {
                   <p className="text-xs text-slate-500 leading-relaxed">{tpl.description}</p>
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingRecord(null);
-                      setEditingTemplate(tpl);
-                      setSubTab('designer');
-                    }}
-                    className="flex-1 py-2 px-3 rounded-xl bg-[#06143F] hover:bg-[#073B91] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Open in Designer</span>
-                  </button>
-                  {!tpl.is_default && (
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
+                      onClick={() => {
+                        setEditingRecord(null);
+                        setEditingTemplate(tpl);
+                        setSubTab('designer');
+                      }}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[#06143F] hover:bg-[#073B91] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Open in Designer</span>
+                    </button>
+                    {!tpl.is_default && (
+                      <button
+                        type="button"
                       onClick={async () => {
                         if (!window.confirm(`Delete template "${tpl.name}"?`)) return;
                         await deleteDesignerTemplate(tpl.id);
@@ -1019,6 +1055,29 @@ export default function YaraCertificateStudioHub() {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={syncingTemplateId === tpl.id}
+                    onClick={() => handleBulkSyncTemplate(tpl, 'category')}
+                    className="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-[11px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    {syncingTemplateId === tpl.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    )}
+                    <span>Sync Layout to {catMeta.label} Certs</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={syncingTemplateId === tpl.id}
+                    onClick={() => handleBulkSyncTemplate(tpl, 'all')}
+                    className="w-full py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  >
+                    <LayoutTemplate className="w-3 h-3" />
+                    <span>Apply Layout to ALL Certificates</span>
+                  </button>
                 </div>
               </div>
             );

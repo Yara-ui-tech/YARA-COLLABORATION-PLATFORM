@@ -1,6 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Printer, ShieldCheck, Edit3 } from 'lucide-react';
+import { X, Printer, ShieldCheck, Edit3, Download, Loader2 } from 'lucide-react';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import { DigitalCertificate } from '../../types/competitionEcosystem';
 import { ASSETS } from '../../constants/assets';
 import { useAuth } from '../AuthContext';
@@ -22,6 +24,8 @@ export default function DigitalCertificateModal({ isOpen, onClose, certificate }
   const printRef = useRef<HTMLDivElement>(null);
   const { profile, user } = useAuth();
   const [showEditor, setShowEditor] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const userEmail = (user?.email || profile?.email || '').toLowerCase();
   const isAdmin =
@@ -77,6 +81,36 @@ export default function DigitalCertificateModal({ isOpen, onClose, certificate }
     window.print();
   };
 
+  const handleDownloadPdf = async () => {
+    if (!printRef.current || isExporting) return;
+    setIsExporting(true);
+    setExportError(null);
+    try {
+      const canvas = await html2canvas(printRef.current, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+      });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'landscape',
+        unit: 'mm',
+        format: 'a4',
+      });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight);
+      const safeId = (certData.certificateNumber || 'YARA-CERTIFICATE').replace(/[^a-zA-Z0-9_-]/g, '_');
+      pdf.save(`${safeId}.pdf`);
+    } catch (err: any) {
+      console.error('Certificate PDF export error:', err);
+      setExportError(err?.message || 'Unable to generate PDF download. You can use Print / Save PDF instead.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
@@ -97,14 +131,21 @@ export default function DigitalCertificateModal({ isOpen, onClose, certificate }
               {isAdmin && (
                 <button
                   onClick={() => setShowEditor(!showEditor)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${
-                    showEditor ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-amber-300'
-                  }`}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition cursor-pointer ${showEditor ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-amber-300'
+                    }`}
                 >
                   <Edit3 className="w-3.5 h-3.5" />
                   <span>{showEditor ? 'Hide Editor' : 'Edit Fields'}</span>
                 </button>
               )}
+              <button
+                onClick={handleDownloadPdf}
+                disabled={isExporting}
+                className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black flex items-center space-x-1.5 transition shadow-sm cursor-pointer disabled:opacity-60"
+              >
+                {isExporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                <span>{isExporting ? 'Generating PDF...' : 'Download PDF'}</span>
+              </button>
               <button
                 onClick={handlePrint}
                 className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black flex items-center space-x-1.5 transition shadow-sm cursor-pointer"
@@ -123,6 +164,11 @@ export default function DigitalCertificateModal({ isOpen, onClose, certificate }
           </div>
 
           <div className="p-4 sm:p-6 bg-slate-100 overflow-y-auto space-y-4">
+            {exportError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold print:hidden">
+                {exportError}
+              </div>
+            )}
             {isAdmin && showEditor && (
               <div className="print:hidden">
                 <YaraCertificateEditorPanel

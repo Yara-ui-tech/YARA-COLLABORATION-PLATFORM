@@ -26,7 +26,7 @@ HOW THE YARA SYSTEM WORKS:
 - Mentorship & Educator Accreditation: Live mentorship sessions, AI for Educators Masterclass & Pedagogy Accreditation, and classroom STEM resources.
 - YARA Kids STEM: Early STEM and robotics foundations for young learners aged 3 to 8.
 - Membership ID Cards: Every registered full YARA member receives an official 2-year Digital Membership ID Card by uploading a clear, professional, passport-sized photo in their profile. Members who want a printed physical Membership ID Card can visit the YARA Office and pay 5 US dollars; the physical ID card is valid for 2 years.
-- Impact & Numbers: Over 1,200 learners and educators reached, 14+ active provincial hubs, strict 50/50 gender parity across girl and boy engineering teams (2 girls and 2 boys per competition team), and real outreach photos visible in our Impact Gallery at www.yaria.tech/impact-gallery.
+- Impact & Inclusion: Growing chapter network across Zimbabwe's provinces and SADC, rural school digital hubs for students without smartphones, strict 50/50 gender parity across girl and boy engineering teams (2 girls and 2 boys per competition team), and real outreach photos visible in our Impact Gallery at www.yaria.tech/impact-gallery.
 
 FUTURE GOALS & 3-PHASE VISION OF YARA:
 1. Phase 1 (Now): Strengthen our headquarters innovation hub at Chinhoyi University of Technology (CUT), scale online tech and engineering short courses with instant QR-verified certificates, and train educators nationwide through AI for Educators masterclasses.

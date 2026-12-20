@@ -9,15 +9,28 @@ import { Link } from 'react-router-dom';
 import { DynamicSectionRenderer } from '../components/DynamicSectionRenderer';
 import Breadcrumbs from '../components/Breadcrumbs';
 import { getLiveTotalModulesCount } from '../services/unifiedCourseService';
+import { supabase } from '../lib/supabase';
 
 export default function About() {
   const [moduleCount, setModuleCount] = useState<number>(0);
+  const [realStats, setRealStats] = useState<{ members: number | null; chapters: number | null }>({
+    members: null,
+    chapters: null
+  });
 
   useEffect(() => {
     async function loadStats() {
       try {
-        const count = await getLiveTotalModulesCount();
+        const [count, profRes, chapRes] = await Promise.all([
+          getLiveTotalModulesCount(),
+          supabase.from('profiles').select('id', { count: 'exact', head: true }),
+          supabase.from('chapters').select('id', { count: 'exact', head: true })
+        ]);
         setModuleCount(count);
+        setRealStats({
+          members: typeof profRes.count === 'number' ? profRes.count : null,
+          chapters: typeof chapRes.count === 'number' ? chapRes.count : null
+        });
       } catch {}
     }
     loadStats();
@@ -175,29 +188,33 @@ export default function About() {
               </div>
             </div>
 
-            {/* Right Side Visual Stats Strip */}
+            {/* Right Side Visual Stats Strip (Live Verified Database Counts) */}
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                <span className="text-3xl font-black text-cyan-400 block font-mono">1,200+</span>
-                <span className="text-xs font-black text-white uppercase tracking-wider block">Students Trained</span>
-                <span className="text-[11px] text-slate-400 block">Across 10 provinces</span>
+                <span className="text-3xl font-black text-cyan-400 block font-mono">
+                  {realStats.members !== null ? realStats.members : 'Live'}
+                </span>
+                <span className="text-xs font-black text-white uppercase tracking-wider block">Registered Learners</span>
+                <span className="text-[11px] text-slate-400 block">Verified member records</span>
               </div>
 
               <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                <span className="text-3xl font-black text-emerald-400 block font-mono">100%</span>
+                <span className="text-3xl font-black text-emerald-400 block font-mono">50 / 50</span>
                 <span className="text-xs font-black text-white uppercase tracking-wider block">Gender Parity</span>
                 <span className="text-[11px] text-slate-400 block">Mandatory 2B + 2G rule</span>
               </div>
 
               <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
-                <span className="text-3xl font-black text-amber-400 block font-mono">14+</span>
-                <span className="text-xs font-black text-white uppercase tracking-wider block">School Clubs</span>
-                <span className="text-[11px] text-slate-400 block">Certified active chapters</span>
+                <span className="text-3xl font-black text-amber-400 block font-mono">
+                  {realStats.chapters !== null ? realStats.chapters : 'Live'}
+                </span>
+                <span className="text-xs font-black text-white uppercase tracking-wider block">School &amp; Uni Chapters</span>
+                <span className="text-[11px] text-slate-400 block">Chartered local hubs</span>
               </div>
 
               <div className="p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1">
                 <span className="text-3xl font-black text-purple-400 block font-mono">{moduleCount}</span>
-                <span className="text-xs font-black text-white uppercase tracking-wider block">LMS Modules</span>
+                <span className="text-xs font-black text-white uppercase tracking-wider block">Learning Modules</span>
                 <span className="text-[11px] text-slate-400 block">Interactive courses</span>
               </div>
             </div>

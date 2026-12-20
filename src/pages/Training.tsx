@@ -189,12 +189,12 @@ export default function Training() {
           {/* Quick Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto pt-6 text-left">
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-              <span className="text-2xl font-black text-white">1,200+</span>
-              <p className="text-xs text-slate-400 font-medium">Students Trained</p>
+              <span className="text-2xl font-black text-white">Self-Paced</span>
+              <p className="text-xs text-slate-400 font-medium">Digital &amp; Lab Access</p>
             </div>
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
-              <span className="text-2xl font-black text-amber-400">140+</span>
-              <p className="text-xs text-slate-400 font-medium">Certified Educators</p>
+              <span className="text-2xl font-black text-amber-400">Educators</span>
+              <p className="text-xs text-slate-400 font-medium">AI &amp; STEM Bootcamps</p>
             </div>
             <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800">
               <span className="text-2xl font-black text-emerald-400">100%</span>

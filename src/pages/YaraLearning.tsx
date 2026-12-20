@@ -38,9 +38,9 @@ export default function YaraLearning() {
   const navigate = useNavigate();
   const { setPortalMode, openPortalSelector } = usePortal();
 
-  const userId = user?.id || 'demo_learner_01';
-  const studentName = profile?.display_name || user?.email?.split('@')[0] || 'YARA Learner';
-  const userEmail = user?.email || 'learner@yara.org';
+  const userId = user?.id || 'guest_learner';
+  const studentName = profile?.display_name || user?.email?.split('@')[0] || 'Guest Learner';
+  const userEmail = user?.email || '';
   const isAdmin = profile?.role === 'admin' || 
     profile?.email === 'manongwasimbarashe394@gmail.com' || 
     profile?.email === 'goyaracorp@gmail.com' || 

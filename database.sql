@@ -6300,3 +6300,110 @@ DROP POLICY IF EXISTS "Public read verified organisations" ON public.organisatio
 CREATE POLICY "Public read verified organisations" ON public.organisations FOR SELECT USING (true);
 DROP POLICY IF EXISTS "Authenticated users register organisations" ON public.organisations;
 CREATE POLICY "Authenticated users register organisations" ON public.organisations FOR ALL USING (auth.uid() IS NOT NULL);
+
+-- ==============================================================================
+-- 39. CHAPTER LEADER AUTHORIZATION RLS HARDENING
+-- ==============================================================================
+-- Restrict chapter updates (including school logo branding) strictly to National
+-- Administrators or approved chapter leaders listed in chapters.leaders.
+DROP POLICY IF EXISTS "Users can update chapters" ON public.chapters;
+DROP POLICY IF EXISTS "Admins and assigned chapter leaders update chapters" ON public.chapters;
+CREATE POLICY "Admins and assigned chapter leaders update chapters" ON public.chapters
+  FOR UPDATE
+  USING (
+    public.is_admin()
+    OR EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(COALESCE(leaders, '[]'::jsonb)) AS l
+      WHERE lower(COALESCE(l->>'email', '')) = lower(COALESCE(auth.jwt() ->> 'email', ''))
+        AND COALESCE((l->>'is_approved_by_admin')::boolean, true) = true
+    )
+  )
+  WITH CHECK (
+    public.is_admin()
+    OR EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(COALESCE(leaders, '[]'::jsonb)) AS l
+      WHERE lower(COALESCE(l->>'email', '')) = lower(COALESCE(auth.jwt() ->> 'email', ''))
+        AND COALESCE((l->>'is_approved_by_admin')::boolean, true) = true
+    )
+  );
+
+-- ==============================================================================
+-- 40. HIERARCHICAL REGIONAL EVENT APPROVALS & EVENT AUDIT LOGS
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.regional_event_proposals (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  event_date TEXT NOT NULL,
+  location TEXT NOT NULL,
+  category TEXT DEFAULT 'Regional Event',
+  province TEXT NOT NULL,
+  district TEXT,
+  chapter_id TEXT,
+  chapter_name TEXT,
+  expected_attendance INTEGER DEFAULT 0,
+  submitted_by_name TEXT NOT NULL,
+  submitted_by_email TEXT DEFAULT '',
+  submitted_by_level TEXT NOT NULL,
+  approval_status TEXT NOT NULL DEFAULT 'pending_provincial_approval',
+  approved_by_name TEXT,
+  approved_by_email TEXT,
+  approved_by_level TEXT,
+  approval_notes TEXT,
+  approved_at TIMESTAMPTZ,
+  published_event_id TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.event_audit_logs (
+  id TEXT PRIMARY KEY,
+  event_id TEXT NOT NULL,
+  event_title TEXT NOT NULL,
+  event_date TEXT NOT NULL,
+  chapter_id TEXT,
+  chapter_name TEXT,
+  province TEXT NOT NULL,
+  district TEXT,
+  category TEXT DEFAULT 'Regional Event',
+  approval_status TEXT DEFAULT 'approved',
+  approved_by_name TEXT,
+  attendance_count INTEGER DEFAULT 0,
+  successes_summary TEXT DEFAULT '',
+  challenges_summary TEXT DEFAULT '',
+  logged_by_name TEXT NOT NULL,
+  logged_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.regional_event_proposals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.event_audit_logs ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Authenticated users read regional event proposals" ON public.regional_event_proposals;
+CREATE POLICY "Authenticated users read regional event proposals"
+  ON public.regional_event_proposals FOR SELECT USING (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "Authenticated users submit regional event proposals" ON public.regional_event_proposals;
+CREATE POLICY "Authenticated users submit regional event proposals"
+  ON public.regional_event_proposals FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "Admins and provincial leaders review event proposals" ON public.regional_event_proposals;
+CREATE POLICY "Admins and provincial leaders review event proposals"
+  ON public.regional_event_proposals FOR UPDATE USING (
+    public.is_admin()
+    OR EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid()
+        AND lower(COALESCE(p.role, '')) = 'provincial_coordinator'
+        AND lower(COALESCE(p.province, '')) = lower(COALESCE(regional_event_proposals.province, ''))
+    )
+  );
+
+DROP POLICY IF EXISTS "Public read event audit logs" ON public.event_audit_logs;
+CREATE POLICY "Public read event audit logs"
+  ON public.event_audit_logs FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Authenticated leaders log event audits" ON public.event_audit_logs;
+CREATE POLICY "Authenticated leaders log event audits"
+  ON public.event_audit_logs FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);

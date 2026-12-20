@@ -5,8 +5,14 @@ import {
   CheckCircle2, AlertCircle, X, ChevronRight,
   Share2, Award, Clock, ArrowRight, Landmark, Search,
   GraduationCap, UserCheck, Shield, Globe, Edit2, Edit3, Plus,
-  ListChecks, CheckSquare, Rocket, Trash2, AlertTriangle
+  ListChecks, CheckSquare, Rocket, Trash2, AlertTriangle, School, Upload, Image as ImageIcon, Loader2
 } from 'lucide-react';
+import {
+  canUserManageChapterBranding,
+  validateAndOptimizeChapterLogo,
+  uploadValidatedChapterLogoToStorage,
+  ValidatedLogoPreview,
+} from '../../utils/chapterLogoUpload';
 import { motion } from 'motion/react';
 import { Chapter, ChapterMember, ChapterReport, ChapterClub, ChapterLeader } from '../../types/chapters';
 import { cn } from '../../lib/utils';
@@ -31,6 +37,7 @@ import AdminClubEditModal from './AdminClubEditModal';
 import AdminMemberEditModal from './AdminMemberEditModal';
 import AdminChapterEditModal from './AdminChapterEditModal';
 import AdminLeaderEditModal from './AdminLeaderEditModal';
+import AutomatedChapterReportsPanel from './AutomatedChapterReportsPanel';
 
 interface ChapterDetailModalProps {
   chapter: Chapter;
@@ -80,6 +87,12 @@ export default function ChapterDetailModal({
   const [websiteInput, setWebsiteInput] = useState(chapter.website_url || '');
   const [isSavingWebsite, setIsSavingWebsite] = useState(false);
 
+  // School Logo Upload & Preview (Chapter Settings)
+  const [logoPreview, setLogoPreview] = useState<ValidatedLogoPreview | null>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const [logoSuccess, setLogoSuccess] = useState<string | null>(null);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+
   // Minutes and Agendas
   const [meetingReports, setMeetingReports] = useState<ChapterReport[]>([]);
   const [isLoadingReports, setIsLoadingReports] = useState(false);
@@ -88,6 +101,9 @@ export default function ChapterDetailModal({
   useEffect(() => {
     setCurrentChapter(chapter);
     setWebsiteInput(chapter.website_url || '');
+    setLogoPreview(null);
+    setLogoError(null);
+    setLogoSuccess(null);
   }, [chapter]);
 
   useEffect(() => {
@@ -115,9 +131,17 @@ export default function ChapterDetailModal({
     };
   }, [currentChapter.id]);
 
-  const isChapterLeader = currentUserEmail && currentChapter.leaders?.some(
-    l => l.email?.toLowerCase() === currentUserEmail.toLowerCase()
+  const isChapterLeader = Boolean(
+    currentUserEmail &&
+    currentChapter.leaders?.some(
+      l => l.is_approved_by_admin !== false && l.email?.toLowerCase() === currentUserEmail.toLowerCase()
+    )
   );
+
+  const canManageBranding = canUserManageChapterBranding(currentChapter, {
+    email: currentUserEmail,
+    isAdmin,
+  });
 
   const isChapterMember = currentUserEmail && currentChapter.members?.some(
     m => m.email?.toLowerCase() === currentUserEmail.toLowerCase()
@@ -369,6 +393,63 @@ export default function ChapterDetailModal({
     onClose();
   };
 
+  const handleSelectLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLogoError(null);
+    setLogoSuccess(null);
+    try {
+      const validated = await validateAndOptimizeChapterLogo(file);
+      setLogoPreview(validated);
+    } catch (err: any) {
+      setLogoPreview(null);
+      setLogoError(err?.message || 'Unable to validate the selected school logo.');
+    }
+  };
+
+  const handleSaveLogo = async () => {
+    if (!logoPreview || !canManageBranding) return;
+    setIsUploadingLogo(true);
+    setLogoError(null);
+    setLogoSuccess(null);
+    try {
+      const publicUrl = await uploadValidatedChapterLogoToStorage(currentChapter, logoPreview, {
+        email: currentUserEmail,
+        isAdmin,
+      });
+      const updated = await updateChapter(currentChapter.id, { logo_url: publicUrl });
+      const next = updated || { ...currentChapter, logo_url: publicUrl };
+      setCurrentChapter(next);
+      onChapterUpdated?.(next);
+      setLogoPreview(null);
+      setLogoSuccess('School logo saved and applied to your chapter profile.');
+    } catch (err: any) {
+      setLogoError(err?.message || 'Failed to save chapter school logo.');
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (!canManageBranding) return;
+    setIsUploadingLogo(true);
+    setLogoError(null);
+    setLogoSuccess(null);
+    try {
+      const updated = await updateChapter(currentChapter.id, { logo_url: '' });
+      const next = { ...(updated || currentChapter), logo_url: undefined };
+      setCurrentChapter(next);
+      onChapterUpdated?.(next);
+      setLogoPreview(null);
+      setLogoSuccess('School logo removed. A friendly placeholder emblem is now displayed.');
+    } catch (err: any) {
+      setLogoError(err?.message || 'Failed to remove chapter logo.');
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 md:p-6 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
       <motion.div
@@ -440,13 +521,20 @@ export default function ChapterDetailModal({
           <div>
             <div className="flex items-center justify-between gap-4 flex-wrap">
               <div className="flex items-center space-x-3">
-                {currentChapter.logo_url && (
+                {currentChapter.logo_url ? (
                   <img 
                     src={currentChapter.logo_url} 
-                    alt="" 
-                    className="w-10 h-10 rounded-xl object-cover border border-slate-200 shadow-xs shrink-0" 
+                    alt={`${currentChapter.name} School Logo`} 
+                    className="w-12 h-12 rounded-xl object-contain bg-white p-1 border border-slate-200 shadow-xs shrink-0" 
                     referrerPolicy="no-referrer"
                   />
+                ) : (
+                  <div
+                    className="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center shrink-0"
+                    title="No school logo uploaded yet"
+                  >
+                    <School className="w-6 h-6" />
+                  </div>
                 )}
                 <h2 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">
                   {currentChapter.name}
@@ -698,6 +786,109 @@ export default function ChapterDetailModal({
                 </div>
               </div>
 
+              {/* Chapter Branding & Official School Logo */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center space-x-4">
+                    {logoPreview?.previewDataUrl || currentChapter.logo_url ? (
+                      <div className="w-16 h-16 rounded-2xl bg-white border border-slate-200 shadow-xs p-1.5 flex items-center justify-center shrink-0">
+                        <img
+                          src={logoPreview?.previewDataUrl || currentChapter.logo_url}
+                          alt={`${currentChapter.institution_or_community} Official School Logo`}
+                          className="max-w-full max-h-full object-contain"
+                          referrerPolicy="no-referrer"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-16 h-16 rounded-2xl bg-indigo-50 border border-dashed border-indigo-300 text-indigo-600 flex flex-col items-center justify-center shrink-0">
+                        <School className="w-6 h-6" />
+                        <span className="text-[9px] font-bold uppercase tracking-wider mt-0.5">No Logo</span>
+                      </div>
+                    )}
+                    <div>
+                      <div className="flex items-center space-x-2">
+                        <h4 className="text-sm font-black text-slate-900">Chapter School Logo</h4>
+                        {logoPreview && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            Preview Ready
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Keep your school crest visible alongside the YARIA network. Supports PNG (transparent), JPG, JPEG, or WebP up to 2 MB.
+                      </p>
+                    </div>
+                  </div>
+
+                  {canManageBranding ? (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <label className="cursor-pointer px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center space-x-1.5 shadow-xs transition">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{currentChapter.logo_url ? 'Replace School Logo' : 'Upload School Logo'}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleSelectLogoFile}
+                          className="hidden"
+                          disabled={isUploadingLogo}
+                        />
+                      </label>
+                      {logoPreview && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={handleSaveLogo}
+                            disabled={isUploadingLogo}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center space-x-1.5 shadow-xs disabled:opacity-50 cursor-pointer"
+                          >
+                            {isUploadingLogo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                            <span>Save School Logo</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setLogoPreview(null)}
+                            disabled={isUploadingLogo}
+                            className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                          >
+                            Cancel Preview
+                          </button>
+                        </>
+                      )}
+                      {currentChapter.logo_url && !logoPreview && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveLogo}
+                          disabled={isUploadingLogo}
+                          className="px-3 py-2 rounded-xl bg-white border border-red-200 hover:bg-red-50 text-red-700 text-xs font-bold inline-flex items-center space-x-1 disabled:opacity-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove Logo</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-slate-500 bg-white px-3 py-1.5 rounded-xl border border-slate-200 inline-flex items-center space-x-1.5 shrink-0">
+                      <ImageIcon className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Only this chapter&apos;s assigned leader or an administrator can update the school logo.</span>
+                    </span>
+                  )}
+                </div>
+
+                {logoError && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center space-x-2">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span>{logoError}</span>
+                  </div>
+                )}
+
+                {logoSuccess && (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center space-x-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{logoSuccess}</span>
+                  </div>
+                )}
+              </div>
+
               {/* Description */}
               <div className="space-y-2">
                 <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">About This Chapter</h4>
@@ -705,6 +896,12 @@ export default function ChapterDetailModal({
                   {currentChapter.description}
                 </p>
               </div>
+
+              {/* Automated Weekly, Monthly & Annual Reports + Template Download */}
+              <AutomatedChapterReportsPanel
+                chapter={currentChapter}
+                reports={meetingReports}
+              />
 
               {/* Quick Info Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
