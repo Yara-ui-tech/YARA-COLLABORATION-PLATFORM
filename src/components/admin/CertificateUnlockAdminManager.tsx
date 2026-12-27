@@ -89,19 +89,23 @@ export const CertificateUnlockAdminManager: React.FC = () => {
   const loadCertificatesData = async () => {
     setLoadingCerts(true);
     try {
-      // 1. Fetch Supabase Event & LMS Registrations
+      // 1. Fetch ALL Supabase Event & LMS Registrations
       const eventRegs = await getAllEventRegistrations();
 
-      // 2. Fetch Real Supabase Profiles
-      const { data: profiles } = await supabase
+      // 2. Fetch Real Supabase Profiles (use school_institution — not school_organization!)
+      const { data: profiles, error: profilesErr } = await supabase
         .from('profiles')
-        .select('id, display_name, email, school_organization, province')
+        .select('id, display_name, email, school_institution, province, role')
         .order('created_at', { ascending: false });
 
-      const studentList = profiles || [];
+      if (profilesErr) {
+        console.error('CertificateUnlockAdminManager profiles query error:', profilesErr);
+      }
+
+      const studentList = Array.isArray(profiles) ? profiles : [];
       const allRows: StudentCertificateRow[] = [];
 
-      // 3. Convert Real Event Registrations (AI Bootcamp, RAG, etc.)
+      // 3. Convert Real Event Registrations (AI for Educators Bootcamp, RAG, etc.)
       eventRegs.forEach(reg => {
         const code = (reg.registration_code || reg.id).toUpperCase();
         const certNum = reg.certificate_number || `YARA-AI-EDU-2026-${code.replace('YARA-AI-', '')}`;
@@ -117,21 +121,104 @@ export const CertificateUnlockAdminManager: React.FC = () => {
           category: isRag ? 'AI & Machine Learning' : 'AI & Digital Pedagogy',
           completedAt: (reg as any).issue_date || (reg.certificate_unlocked_at ? new Date(reg.certificate_unlocked_at).toLocaleDateString() : 'October 04, 2026'),
           certificateNumber: certNum,
-          isUnlocked: Boolean(reg.certificate_unlocked && reg.approval_status === 'approved'),
+          isUnlocked: Boolean(reg.certificate_unlocked),
           institution: reg.school_institution,
-          province: reg.province,
+          province: reg.province || reg.city_province,
           grade: reg.certificate_grade || (isRag ? 'Distinction with Honors' : 'Certified Educator - AI & Digital Pedagogy'),
           rawReg: reg
         });
       });
 
-      // 4. Fetch Real Cloud-Accredited Certificates from Supabase (e.g. Introduction to RAG)
+      // 4. Fetch ALL Cloud Certificates from public.yara_certificates (Certificate Studio)
+      try {
+        const { data: studioCerts, error: studioErr } = await supabase
+          .from('yara_certificates')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (studioErr) {
+          console.error('CertificateUnlockAdminManager yara_certificates query error:', studioErr);
+        } else if (Array.isArray(studioCerts)) {
+          studioCerts.forEach((sc: any) => {
+            const certNum = String(sc.certificate_number || '').toUpperCase();
+            if (!certNum) return;
+            const existingIdx = allRows.findIndex(r => r.certificateNumber.toUpperCase() === certNum);
+            if (existingIdx >= 0) {
+              if (sc.programme || sc.certificate_title) allRows[existingIdx].courseTitle = sc.programme || sc.certificate_title;
+              if (sc.issue_date) allRows[existingIdx].completedAt = sc.issue_date;
+              if (sc.achievement) allRows[existingIdx].grade = sc.achievement;
+              allRows[existingIdx].isUnlocked = Boolean(sc.is_unlocked !== false && sc.status !== 'revoked');
+            } else {
+              allRows.push({
+                id: sc.id || certNum,
+                userId: sc.recipient_email || sc.id || certNum,
+                studentName: sc.recipient_name || 'Learner',
+                userEmail: sc.recipient_email || '',
+                courseId: sc.category || 'ai-for-educators',
+                courseTitle: sc.programme || sc.certificate_title || 'YARA Certificate',
+                category: sc.category || 'AI & Digital Pedagogy',
+                completedAt: sc.issue_date || '',
+                certificateNumber: sc.certificate_number,
+                isUnlocked: Boolean(sc.is_unlocked !== false && sc.status !== 'revoked'),
+                institution: sc.institution || undefined,
+                province: sc.province || undefined,
+                grade: sc.achievement || 'Certified'
+              });
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('yara_certificates query note:', e);
+      }
+
+      // 5. Fetch ALL Cloud Certificates from public.certificates (LMS & legacy AI Educator certs)
+      try {
+        const { data: legacyCerts, error: legacyErr } = await supabase
+          .from('certificates')
+          .select('*')
+          .order('issue_date', { ascending: false });
+
+        if (legacyErr) {
+          console.error('CertificateUnlockAdminManager certificates query error:', legacyErr);
+        } else if (Array.isArray(legacyCerts)) {
+          legacyCerts.forEach((lc: any) => {
+            const certNum = String(lc.certificate_number || '').toUpperCase();
+            if (!certNum) return;
+            const existingIdx = allRows.findIndex(r => r.certificateNumber.toUpperCase() === certNum);
+            if (existingIdx >= 0) {
+              allRows[existingIdx].isUnlocked = true;
+              if (lc.issue_date) allRows[existingIdx].completedAt = lc.issue_date;
+              if (lc.grade) allRows[existingIdx].grade = lc.grade;
+            } else {
+              allRows.push({
+                id: lc.id || certNum,
+                userId: lc.user_id || lc.id || certNum,
+                studentName: lc.student_name || 'Learner',
+                userEmail: lc.metadata?.email || '',
+                courseId: lc.metadata?.event_id || 'ai-for-educators-2026',
+                courseTitle: lc.course_title || 'YARA Certificate',
+                category: String(lc.course_title || '').toLowerCase().includes('educator') ? 'AI & Digital Pedagogy' : 'YARA Academy',
+                completedAt: lc.issue_date || '',
+                certificateNumber: lc.certificate_number,
+                isUnlocked: true,
+                institution: lc.metadata?.school || undefined,
+                province: lc.metadata?.province || undefined,
+                grade: lc.grade || 'Distinction'
+              });
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('certificates query note:', e);
+      }
+
+      // 6. Fetch Real Cloud-Accredited Certificates from Supabase (e.g. Introduction to RAG)
       try {
         const { data: accreditedCerts, error: certErr } = await supabase
           .from('yara_accredited_certificates')
           .select('*');
 
-        if (!certErr && accreditedCerts && accreditedCerts.length > 0) {
+        if (!certErr && Array.isArray(accreditedCerts) && accreditedCerts.length > 0) {
           accreditedCerts.forEach((ac: any) => {
             const certNum = (ac.certificate_number || '').toUpperCase();
             const existingIdx = allRows.findIndex(
@@ -216,7 +303,7 @@ export const CertificateUnlockAdminManager: React.FC = () => {
             completedAt: new Date().toLocaleDateString(),
             certificateNumber: `YARA-LMS-ROB-${st.id.slice(0, 6).toUpperCase()}`,
             isUnlocked: unlocked,
-            institution: (st as any).school_organization || 'YARA Learning Academy',
+            institution: (st as any).school_institution || 'YARA Learning Academy',
             province: (st as any).province || 'National',
             grade: 'Robotics Academy Graduate (Honors)'
           });
