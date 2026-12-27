@@ -6471,3 +6471,151 @@ BEGIN
       WITH CHECK (public.is_admin() OR auth.uid() = user_id);
   END IF;
 END $$;
+
+-- ==============================================================================
+-- 44. DIGITAL INSTITUTION: ADMISSIONS, PRIVATE RESULTS, CALENDAR & ALUMNI
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.yara_admissions_applications (
+  id TEXT PRIMARY KEY,
+  reference_number TEXT UNIQUE NOT NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT,
+  category TEXT NOT NULL CHECK (category IN ('student', 'school', 'teacher_mentor', 'university', 'youth_community', 'international', 'chapter')),
+  country TEXT DEFAULT 'Zimbabwe',
+  province TEXT,
+  institution_name TEXT,
+  chapter_preference TEXT,
+  motivation TEXT,
+  supporting_doc_url TEXT,
+  status TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted', 'under_review', 'returned_for_correction', 'approved', 'rejected')),
+  reviewer_notes TEXT,
+  assigned_member_id TEXT,
+  reviewed_by TEXT,
+  reviewed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.yara_student_results (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  student_email TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  course_title TEXT NOT NULL,
+  programme_level TEXT DEFAULT 'Level 1 – Foundation',
+  assessment_title TEXT NOT NULL,
+  assessment_type TEXT NOT NULL DEFAULT 'assignment' CHECK (assessment_type IN ('quiz', 'assignment', 'practical', 'project', 'competition', 'final')),
+  score NUMERIC(6,2) NOT NULL DEFAULT 0,
+  max_score NUMERIC(6,2) NOT NULL DEFAULT 100,
+  grade TEXT,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'pending_approval', 'published')),
+  is_formal_accreditation BOOLEAN DEFAULT FALSE,
+  reviewer_note TEXT,
+  updated_by TEXT,
+  published_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.yara_academic_calendar (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  event_type TEXT NOT NULL DEFAULT 'training' CHECK (event_type IN ('training', 'lab', 'assessment', 'competition', 'event', 'deadline', 'announcement')),
+  start_date TEXT NOT NULL,
+  end_date TEXT,
+  timezone TEXT DEFAULT 'Africa/Harare (CAT)',
+  location_or_link TEXT,
+  description TEXT,
+  is_published BOOLEAN DEFAULT TRUE,
+  created_by TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.yara_alumni_profiles (
+  id TEXT PRIMARY KEY,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  completion_year INTEGER NOT NULL,
+  programme_completed TEXT NOT NULL,
+  current_role_or_study TEXT,
+  organization TEXT,
+  country TEXT DEFAULT 'Zimbabwe',
+  willing_to_mentor BOOLEAN DEFAULT FALSE,
+  is_verified BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.yara_admissions_applications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.yara_student_results ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.yara_academic_calendar ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.yara_alumni_profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Applicants view own admissions" ON public.yara_admissions_applications;
+CREATE POLICY "Applicants view own admissions"
+  ON public.yara_admissions_applications FOR SELECT
+  USING (
+    public.is_admin()
+    OR auth.uid() = user_id
+    OR lower(email) = lower(COALESCE(auth.jwt() ->> 'email', ''))
+  );
+
+DROP POLICY IF EXISTS "Anyone submits admission application" ON public.yara_admissions_applications;
+CREATE POLICY "Anyone submits admission application"
+  ON public.yara_admissions_applications FOR INSERT
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Admins manage admissions" ON public.yara_admissions_applications;
+CREATE POLICY "Admins manage admissions"
+  ON public.yara_admissions_applications FOR UPDATE
+  USING (public.is_admin());
+
+-- Strict privacy: student results are NEVER public
+DROP POLICY IF EXISTS "Students read own published results" ON public.yara_student_results;
+CREATE POLICY "Students read own published results"
+  ON public.yara_student_results FOR SELECT
+  USING (
+    public.is_admin()
+    OR (
+      status = 'published'
+      AND (
+        auth.uid() = user_id
+        OR lower(student_email) = lower(COALESCE(auth.jwt() ->> 'email', ''))
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS "Admins manage student results" ON public.yara_student_results;
+CREATE POLICY "Admins manage student results"
+  ON public.yara_student_results FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Public read published academic calendar" ON public.yara_academic_calendar;
+CREATE POLICY "Public read published academic calendar"
+  ON public.yara_academic_calendar FOR SELECT
+  USING (is_published = true OR public.is_admin());
+
+DROP POLICY IF EXISTS "Admins manage academic calendar" ON public.yara_academic_calendar;
+CREATE POLICY "Admins manage academic calendar"
+  ON public.yara_academic_calendar FOR ALL
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Public view verified alumni" ON public.yara_alumni_profiles;
+CREATE POLICY "Public view verified alumni"
+  ON public.yara_alumni_profiles FOR SELECT
+  USING (is_verified = true OR auth.uid() = user_id OR public.is_admin());
+
+DROP POLICY IF EXISTS "Members register own alumni profile" ON public.yara_alumni_profiles;
+CREATE POLICY "Members register own alumni profile"
+  ON public.yara_alumni_profiles FOR INSERT
+  WITH CHECK (auth.uid() IS NOT NULL);
+
+DROP POLICY IF EXISTS "Owners and admins update alumni profile" ON public.yara_alumni_profiles;
+CREATE POLICY "Owners and admins update alumni profile"
+  ON public.yara_alumni_profiles FOR UPDATE
+  USING (auth.uid() = user_id OR public.is_admin());

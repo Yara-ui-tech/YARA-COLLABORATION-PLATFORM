@@ -49,6 +49,9 @@ import RegionalCoordinatorPortal from './pages/RegionalCoordinatorPortal';
 import DigitalInclusionFundPage from './pages/DigitalInclusionFundPage';
 import OrganisationPortal from './pages/OrganisationPortal';
 import TalentPassportPage from './pages/TalentPassportPage';
+import Admissions from './pages/Admissions';
+import StudentSelfServicePortal from './pages/StudentSelfServicePortal';
+import AlumniPortal from './pages/AlumniPortal';
 import { PortalProvider } from './context/PortalContext';
 import FriendlyPlatformGuide from './components/FriendlyPlatformGuide';
 
@@ -236,6 +239,12 @@ const AppContent = () => {
             <Route path="/organizations" element={<OrganisationPortal />} />
             <Route path="/talent-passport" element={<TalentPassportPage />} />
             <Route path="/caimex" element={<TalentPassportPage />} />
+            <Route path="/admissions" element={<Admissions />} />
+            <Route path="/apply" element={<Admissions />} />
+            <Route path="/portal" element={<StudentSelfServicePortal />} />
+            <Route path="/self-service" element={<StudentSelfServicePortal />} />
+            <Route path="/student-portal" element={<StudentSelfServicePortal />} />
+            <Route path="/alumni" element={<AlumniPortal />} />
             <Route path="/ecosystem-demo" element={<Navigate to="/admin" replace />} />
             <Route path="/yaria-demo" element={<Navigate to="/admin" replace />} />
             <Route path="/impact" element={<Impact />} />

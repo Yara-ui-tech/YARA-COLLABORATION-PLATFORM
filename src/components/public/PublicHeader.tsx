@@ -110,11 +110,11 @@ export default function PublicHeader() {
                 )}
                 {!isAdmin && !isMentor && (
                   <Link
-                    to="/learn"
+                    to="/portal"
                     className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl font-bold text-xs shadow-md transition-all cursor-pointer"
                   >
                     <GraduationCap className="w-4 h-4" />
-                    <span>Academy</span>
+                    <span>My Portal</span>
                   </Link>
                 )}
                 <Link
@@ -127,6 +127,12 @@ export default function PublicHeader() {
               </div>
             ) : (
               <div className="flex items-center gap-2">
+                <Link
+                  to="/admissions"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-blue-200 hover:text-white hover:bg-blue-900/60 transition-all cursor-pointer"
+                >
+                  Apply
+                </Link>
                 <Link
                   to="/auth"
                   className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-all cursor-pointer"
