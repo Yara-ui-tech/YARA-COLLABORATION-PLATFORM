@@ -5178,11 +5178,13 @@ BEGIN
 END;
 $$;
 
--- 2. Execute synchronization immediately
-SELECT public.sync_all_auth_users_to_profiles();
+-- 2. Automatic execution DISABLED so running database.sql never re-imports deleted members.
+-- To manually run (excluding deleted_users_registry), run as service_role only:
+-- SELECT public.sync_all_auth_users_to_profiles();
 
--- 3. Grant RPC Execution Permission to authenticated and anon users
-GRANT EXECUTE ON FUNCTION public.sync_all_auth_users_to_profiles() TO anon, authenticated, service_role;
+-- 3. Restrict RPC Execution Permission to service_role only (never anon or regular users)
+REVOKE EXECUTE ON FUNCTION public.sync_all_auth_users_to_profiles() FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sync_all_auth_users_to_profiles() TO service_role;
 
 -- 4. Direct Bulk Upsert Fallback (Ensures immediate execution in any standard query engine)
 INSERT INTO public.profiles (
@@ -5235,6 +5237,7 @@ SELECT
   COALESCE(u.created_at, NOW()),
   NOW()
 FROM auth.users u
+WHERE false -- DISABLED: prevented deleted members from staying deleted when re-running database.sql
 ON CONFLICT (id) DO UPDATE SET
   email = EXCLUDED.email,
   display_name = COALESCE(NULLIF(TRIM(public.profiles.display_name), ''), EXCLUDED.display_name),
