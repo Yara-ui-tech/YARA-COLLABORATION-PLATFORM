@@ -1009,7 +1009,9 @@ export async function listStudioCertificates(): Promise<YaraCertificateRecord[]>
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (!error && data) {
+    if (error) {
+      console.error('Supabase yara_certificates read error:', error);
+    } else if (Array.isArray(data)) {
       data.forEach((row: any) => {
         const rec: YaraCertificateRecord = {
           id: row.id,

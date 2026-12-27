@@ -60,6 +60,11 @@ import { YaraCertificateDesigner } from '../certificates/YaraCertificateDesigner
 import { renderDesignDocumentToPdfBytes } from '../certificates/YaraVectorCertificateRenderer';
 import { createZipBlob } from '../../utils/zipBuilder';
 import { useAuth } from '../AuthContext';
+import {
+  downloadLocalBackupJson,
+  importBackupJsonAndMerge,
+  syncLocalRecordsToCloud
+} from '../../utils/certificateDeviceSync';
 
 type StudioSubTab = 'registry' | 'designer' | 'templates' | 'bulk' | 'history';
 
@@ -100,6 +105,46 @@ export default function YaraCertificateStudioHub() {
   const [notice, setNotice] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [syncingTemplateId, setSyncingTemplateId] = useState<string | null>(null);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const handleSyncThisDeviceToCloud = async () => {
+    setSyncingCloud(true);
+    try {
+      const report = await syncLocalRecordsToCloud();
+      const summary = `Synced to Supabase: ${report.registrationsSynced} registration(s), ${report.studioCertsSynced} studio cert(s), ${report.lmsCertsSynced} LMS cert(s).`;
+      if (report.errors.length > 0) {
+        alert(`${summary}\n\nSome items could not sync:\n${report.errors.slice(0, 6).join('\n')}`);
+      } else {
+        showNotice(summary);
+      }
+      await loadAll();
+    } catch (err: any) {
+      alert(err?.message || 'Unable to sync local records to cloud.');
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
+  const handleImportBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSyncingCloud(true);
+    try {
+      const report = await importBackupJsonAndMerge(file);
+      const summary = `Imported & synced: ${report.registrationsSynced} registration(s), ${report.studioCertsSynced} studio cert(s), ${report.lmsCertsSynced} LMS cert(s).`;
+      if (report.errors.length > 0) {
+        alert(`${summary}\n\nSome items could not sync to cloud:\n${report.errors.slice(0, 6).join('\n')}`);
+      } else {
+        showNotice(summary);
+      }
+      await loadAll();
+    } catch (err: any) {
+      alert(err?.message || 'Invalid backup JSON file.');
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
 
   const handleBulkSyncTemplate = async (
     tpl: YaraDesignerTemplate,
@@ -642,6 +687,39 @@ export default function YaraCertificateStudioHub() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={syncingCloud}
+              onClick={handleSyncThisDeviceToCloud}
+              className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-100 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              title="Upload all certificates and teacher registrations stored on this device to Supabase so desktop & phone match"
+            >
+              {syncingCloud ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              <span>Sync Device → Cloud</span>
+            </button>
+            <button
+              type="button"
+              onClick={downloadLocalBackupJson}
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              title="Download a JSON backup of certificates & registrations from this device"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export Backup</span>
+            </button>
+            <label
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              title="Import a JSON backup exported from another device (e.g. phone → desktop) and sync to Supabase"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import Backup</span>
+              <input
+                type="file"
+                accept="application/json,.json"
+                onChange={handleImportBackupFile}
+                className="hidden"
+                disabled={syncingCloud}
+              />
+            </label>
             <button
               type="button"
               onClick={() => {
