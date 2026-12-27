@@ -60,8 +60,8 @@ function saveLocalEvents(list: EventItem[]): void {
 
 export async function fetchAllEvents(): Promise<EventItem[]> {
   const deleted = getDeletedEventIds();
-  // Filter out any past mock or expired events
-  const expiredOrMockIds = ['yara-workshop-01', 'yara-outreach-02', 'ai-for-educators-2026'];
+  // Filter out any past mock events (keep ai-for-educators-2026 active so educators & certificates remain accessible)
+  const expiredOrMockIds = ['yara-workshop-01', 'yara-outreach-02'];
   const localList = getLocalEvents().filter(e => !expiredOrMockIds.includes(e.id) && !deleted.includes(e.id));
 
   const eventMap = new Map<string, EventItem>();

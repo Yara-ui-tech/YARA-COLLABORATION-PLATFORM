@@ -289,7 +289,7 @@ export default function SignedUpTeachersDirectory({
 
       // 4. Sync to unified YARA Certificate Studio registry so public /verify works seamlessly
       try {
-        const issueDate = certData.date_of_completion || new Date().toLocaleDateString('en-GB', {
+        const issueDate = certData.issue_date || new Date().toLocaleDateString('en-GB', {
           day: 'numeric',
           month: 'long',
           year: 'numeric',

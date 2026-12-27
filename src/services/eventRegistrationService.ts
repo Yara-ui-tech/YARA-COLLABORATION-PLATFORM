@@ -625,49 +625,50 @@ export async function getUserEventRegistration(
   userEmail?: string | null
 ): Promise<EventRegistration | null> {
   const localList = getLocalRegistrations();
-  
-  // Try Supabase first
+  const matchAiEdu = isAiForEducatorsEvent({ event_id: eventId });
+  const matchesTargetEvent = (r: Partial<EventRegistration>) =>
+    matchAiEdu ? isAiForEducatorsEvent(r) : r.event_id === eventId;
+
+  // Try Supabase first (search broadly so alias event_ids like ai_educators_bootcamp_2026 are always found)
   try {
     if (userId) {
       const { data, error } = await supabase
         .from('event_registrations')
         .select('*')
-        .eq('event_id', eventId)
         .eq('user_id', userId)
-        .maybeSingle();
-      if (!error && data) {
-        return data as EventRegistration;
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        const hit = (data as EventRegistration[]).find(matchesTargetEvent);
+        if (hit) return hit;
       }
     }
-    
+
     if (userEmail) {
       const { data, error } = await supabase
         .from('event_registrations')
         .select('*')
-        .eq('event_id', eventId)
         .ilike('email', userEmail.trim())
-        .maybeSingle();
-      if (!error && data) {
-        return data as EventRegistration;
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        // Prefer an unlocked certificate registration if multiple rows exist for the same email
+        const matches = (data as EventRegistration[]).filter(matchesTargetEvent);
+        const unlockedHit = matches.find(m => Boolean(m.certificate_unlocked));
+        if (unlockedHit) return unlockedHit;
+        if (matches[0]) return matches[0];
       }
     }
   } catch (err) {
     console.warn('Supabase find registration fallback:', err);
   }
 
-  // Check local cache
-  if (userId) {
-    const found = localList.find(r => r.event_id === eventId && r.user_id === userId);
-    if (found) return found;
-  }
-  if (userEmail) {
-    const found = localList.find(
-      r => r.event_id === eventId && r.email.toLowerCase() === userEmail.toLowerCase().trim()
-    );
-    if (found) return found;
-  }
-
-  return null;
+  // Fallback to localStorage cache
+  const localMatches = localList.filter(r => {
+    if (!matchesTargetEvent(r)) return false;
+    if (userId && r.user_id === userId) return true;
+    if (userEmail && r.email?.toLowerCase() === userEmail.trim().toLowerCase()) return true;
+    return false;
+  });
+  return localMatches.find(m => Boolean(m.certificate_unlocked)) || localMatches[0] || null;
 }
 
 /**
@@ -1606,7 +1607,7 @@ export function buildEducatorCertificate(
     logo_url: overrides?.logo_url || tpl.logo_url,
     verification_url: overrides?.verification_url || verificationUrl,
     qr_code_value: overrides?.qr_code_value || verificationUrl,
-    status: (overrides?.status || (Boolean(reg.certificate_unlocked && reg.approval_status === 'approved') ? 'unlocked' : 'locked')),
+    status: (overrides?.status || (Boolean(reg.certificate_unlocked) ? 'unlocked' : 'locked')),
     grade: overrides?.grade || reg.certificate_grade || tpl.default_grade,
     honors: overrides?.honors || tpl.honors_badge_text,
     official_whatsapp_link: overrides?.official_whatsapp_link || tpl.official_whatsapp_link || "https://whatsapp.com/channel/0029Vb66TBjBKfi5RoRGuo0T",

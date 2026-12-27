@@ -250,7 +250,7 @@ export default function AiForEducatorsBootcamp() {
       alert('You must be registered for the AI for Educators Bootcamp before accessing a certificate.');
       return;
     }
-    if (!accessResult.registration.certificate_unlocked || accessResult.registration.approval_status !== 'approved') {
+    if (!accessResult.registration.certificate_unlocked) {
       alert('Your official certificate has not been approved and unlocked by an administrator yet. Once the YARA Executive Board verifies your attendance, evaluation, and capstone project, your certificate will become available for download.');
       return;
     }
@@ -575,7 +575,7 @@ export default function AiForEducatorsBootcamp() {
                     <ExternalLink className="w-4 h-4" />
                   </a>
 
-                  {accessResult.registration?.certificate_unlocked && accessResult.registration?.approval_status === 'approved' ? (
+                  {accessResult.registration?.certificate_unlocked ? (
                     <button
                       onClick={handleDownloadCurrentCertificate}
                       className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center space-x-2 shadow-lg shadow-amber-500/25 transition-all cursor-pointer transform hover:scale-[1.01]"

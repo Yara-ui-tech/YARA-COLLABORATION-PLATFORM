@@ -104,7 +104,7 @@ export default function EducatorPortal() {
 
   const isRegistered = Boolean(registration);
   const isApproved = Boolean(registration?.approval_status === 'approved');
-  const isCertUnlocked = Boolean(registration?.certificate_unlocked && registration?.approval_status === 'approved');
+  const isCertUnlocked = Boolean(registration?.certificate_unlocked);
   const isAccessGranted = Boolean(registration?.payment_status === 'verified' && registration?.approval_status === 'approved');
 
   const AI_PROMPTS = [
