@@ -496,7 +496,7 @@ export default function EventRegistrationsAdminTab() {
       </div>
 
       {/* Sub-Tab Navigation Bar */}
-      <div className="flex border-b border-slate-200 gap-2">
+      <div className="flex flex-wrap border-b border-slate-200 gap-2">
         <button
           onClick={() => setAdminSubTab('participants')}
           className={`px-5 py-3 font-bold text-xs flex items-center space-x-2 border-b-2 transition-all cursor-pointer ${

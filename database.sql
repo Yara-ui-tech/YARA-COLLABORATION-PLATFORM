@@ -6441,3 +6441,33 @@ BEGIN
       ADD COLUMN IF NOT EXISTS entry_fee_usd NUMERIC(10,2) DEFAULT 0;
   END IF;
 END $$;
+
+-- ==============================================================================
+-- 43. EVENT REGISTRATIONS: ENSURE ALL EDUCATOR & CERTIFICATE COLUMNS + ADMIN RLS
+-- ==============================================================================
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_name = 'event_registrations'
+  ) THEN
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS certificate_unlocked BOOLEAN DEFAULT FALSE;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS certificate_unlocked_at TIMESTAMPTZ;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS certificate_unlocked_by TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS certificate_number TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS certificate_grade TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS city_province TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS teaching_level TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS years_experience TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS continuous_support_opt_in BOOLEAN DEFAULT FALSE;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS admin_notes TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS rejection_reason TEXT;
+    ALTER TABLE public.event_registrations ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+    DROP POLICY IF EXISTS "Admins manage all event registrations" ON public.event_registrations;
+    CREATE POLICY "Admins manage all event registrations"
+      ON public.event_registrations FOR ALL
+      USING (public.is_admin() OR auth.uid() = user_id)
+      WITH CHECK (public.is_admin() OR auth.uid() = user_id);
+  END IF;
+END $$;

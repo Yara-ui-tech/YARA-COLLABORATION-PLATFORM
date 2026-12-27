@@ -18,6 +18,7 @@ import { supabase } from '../../lib/supabase';
 import {
   AI_FOR_EDUCATORS_EVENT,
   buildEducatorCertificate,
+  isAiForEducatorsEvent,
   registerForEvent,
   unlockEducatorCertificate,
   updateRegistrationStatus,
@@ -66,64 +67,151 @@ export default function SignedUpTeachersDirectory({
     setLoading(true);
     setNotice(null);
     try {
-      const { data: profilesData, error } = await supabase
-        .from('profiles')
-        .select('id, display_name, email, phone_number, school_institution, province, district, role, created_at')
-        .order('created_at', { ascending: false });
+      const [profilesRes, regsRes, certsRes] = await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id, display_name, email, phone_number, school_institution, province, district, role, created_at')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('event_registrations')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('certificates')
+          .select('id, user_id, certificate_number, student_name, course_title, issue_date, metadata'),
+      ]);
 
-      if (error) {
-        console.warn('Error loading teacher profiles:', error);
+      const warnings: string[] = [];
+      if (profilesRes.error) {
+        console.warn('Error loading teacher profiles:', profilesRes.error);
+        warnings.push(`Profiles query: ${profilesRes.error.message}`);
+      }
+      if (regsRes.error) {
+        console.warn('Error loading event_registrations:', regsRes.error);
+        warnings.push(`Event registrations query: ${regsRes.error.message}`);
       }
 
+      // Merge live Supabase event registrations with any parent-passed registrations
+      const allRegsMap = new Map<string, EventRegistration>();
+      for (const r of existingRegistrations || []) {
+        if (r?.id) allRegsMap.set(r.id, r);
+      }
+      for (const r of (regsRes.data || []) as EventRegistration[]) {
+        if (r?.id) allRegsMap.set(r.id, r);
+      }
+      const allRegs = Array.from(allRegsMap.values());
+
+      // Track certificates already issued in public.certificates table (cross-device source of truth)
+      const certByUserId = new Map<string, string>();
+      const certByName = new Map<string, string>();
+      for (const c of certsRes.data || []) {
+        const courseTitle = String(c.course_title || '').toLowerCase();
+        const isAiEdu =
+          courseTitle.includes('educator') ||
+          courseTitle.includes('ai for') ||
+          String(c.certificate_number || '').toUpperCase().includes('AI-EDU');
+        if (!isAiEdu) continue;
+        if (c.user_id && c.certificate_number) certByUserId.set(String(c.user_id), String(c.certificate_number));
+        if (c.student_name && c.certificate_number) {
+          certByName.set(String(c.student_name).trim().toLowerCase(), String(c.certificate_number));
+        }
+      }
+
+      // Index ALL AI for Educators registrations using canonical alias matching (fixes missing variant IDs)
       const aiEducatorRegsByEmail = new Map<string, EventRegistration>();
-      for (const reg of existingRegistrations) {
-        if (reg.event_id === AI_FOR_EDUCATORS_EVENT.id && reg.email) {
-          aiEducatorRegsByEmail.set(reg.email.trim().toLowerCase(), reg);
+      for (const reg of allRegs) {
+        if (!isAiForEducatorsEvent(reg)) continue;
+        const emailKey = String(reg.email || '').trim().toLowerCase();
+        if (!emailKey) continue;
+        const existing = aiEducatorRegsByEmail.get(emailKey);
+        // Prefer the unlocked or most recently updated registration if duplicates exist
+        if (
+          !existing ||
+          (reg.certificate_unlocked && !existing.certificate_unlocked) ||
+          new Date(reg.updated_at || reg.created_at || 0).getTime() >
+            new Date(existing.updated_at || existing.created_at || 0).getTime()
+        ) {
+          const matchedCertNum =
+            reg.certificate_number ||
+            (reg.user_id ? certByUserId.get(String(reg.user_id)) : undefined) ||
+            certByName.get(String(reg.full_name || '').trim().toLowerCase());
+          aiEducatorRegsByEmail.set(emailKey, {
+            ...reg,
+            certificate_unlocked: Boolean(reg.certificate_unlocked || matchedCertNum),
+            certificate_number: matchedCertNum || reg.certificate_number,
+          });
         }
       }
 
       const merged = new Map<string, TeacherDirectoryRow>();
 
-      // 1. Every signed-up user whose role is teacher / educator
-      for (const p of profilesData || []) {
-        const roleStr = String(p.role || '').toLowerCase();
-        if (roleStr !== 'teacher' && roleStr !== 'educator') continue;
+      // 1. Every signed-up user whose role is teacher / educator / school_patron
+      for (const p of profilesRes.data || []) {
+        const roleStr = String(p.role || '').toLowerCase().trim();
+        const isEducatorRole =
+          roleStr === 'teacher' ||
+          roleStr === 'educator' ||
+          roleStr === 'school_patron' ||
+          roleStr.includes('teacher') ||
+          roleStr.includes('educator');
         const emailKey = String(p.email || '').trim().toLowerCase();
         if (!emailKey) continue;
         const existingReg = aiEducatorRegsByEmail.get(emailKey);
+        if (!isEducatorRole && !existingReg) continue;
+
+        const profileCertNum =
+          existingReg?.certificate_number ||
+          certByUserId.get(String(p.id)) ||
+          certByName.get(String(p.display_name || '').trim().toLowerCase());
+
         merged.set(emailKey, {
           id: p.id,
-          full_name: p.display_name || p.email?.split('@')[0] || 'Teacher',
+          full_name: p.display_name || existingReg?.full_name || p.email?.split('@')[0] || 'Teacher',
           email: p.email,
-          phone: p.phone_number || undefined,
+          phone: p.phone_number || existingReg?.phone || undefined,
           school_institution: p.school_institution || existingReg?.school_institution || undefined,
-          province: p.province || existingReg?.city_province || undefined,
+          province: p.province || existingReg?.city_province || existingReg?.province || undefined,
           district: p.district || undefined,
-          created_at: p.created_at,
+          created_at: p.created_at || existingReg?.created_at,
           source: existingReg ? 'both' : 'profile',
-          registration: existingReg,
+          registration: existingReg
+            ? {
+                ...existingReg,
+                certificate_unlocked: Boolean(existingReg.certificate_unlocked || profileCertNum),
+                certificate_number: profileCertNum || existingReg.certificate_number,
+              }
+            : undefined,
         });
       }
 
-      // 2. Also include anyone registered in AI for Educators event
-      for (const reg of existingRegistrations) {
-        if (reg.event_id !== AI_FOR_EDUCATORS_EVENT.id) continue;
-        const emailKey = String(reg.email || '').trim().toLowerCase();
-        if (!emailKey || merged.has(emailKey)) continue;
+      // 2. Include EVERY AI for Educators registrant even if they have no profile row or a different role
+      for (const [emailKey, reg] of aiEducatorRegsByEmail.entries()) {
+        if (merged.has(emailKey)) continue;
         merged.set(emailKey, {
           id: reg.id,
           full_name: reg.full_name,
           email: reg.email,
           phone: reg.phone,
           school_institution: reg.school_institution,
-          province: reg.city_province,
+          province: reg.city_province || reg.province,
           created_at: reg.created_at,
           source: 'event_registration',
           registration: reg,
         });
       }
 
-      setTeachers(Array.from(merged.values()));
+      setTeachers(
+        Array.from(merged.values()).sort((a, b) =>
+          String(a.full_name || '').localeCompare(String(b.full_name || ''))
+        )
+      );
+
+      if (warnings.length > 0) {
+        setNotice({
+          type: 'error',
+          text: `Some cloud data could not be loaded: ${warnings.join(' | ')}. Please verify you are signed in as an admin.`,
+        });
+      }
     } catch (err: any) {
       setNotice({ type: 'error', text: err?.message || 'Unable to load teachers directory.' });
     } finally {
@@ -190,7 +278,7 @@ export default function SignedUpTeachersDirectory({
       }
 
       // 3. Unlock educator certificate and generate official certificate serial number
-      const unlocked = await unlockEducatorCertificate(reg.id, teacher.full_name);
+      const unlocked = await unlockEducatorCertificate(reg.id, true, adminEmail);
       const finalReg = unlocked || {
         ...reg,
         certificate_unlocked: true,

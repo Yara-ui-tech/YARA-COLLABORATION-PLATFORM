@@ -449,54 +449,85 @@ export function setEventTimelineOverride(status: 'auto' | 'upcoming' | 'live' | 
   }
 }
 
+export function isAiForEducatorsEvent(
+  item?: { event_id?: string | null; event_title?: string | null } | null
+): boolean {
+  if (!item) return false;
+  const idLower = String(item.event_id || '').trim().toLowerCase();
+  const titleLower = String(item.event_title || '').trim().toLowerCase();
+  const aliases = getCanonicalEventAliases(CANONICAL_AI_BOOTCAMP_ID).map(a => a.toLowerCase());
+  if (idLower && aliases.includes(idLower)) return true;
+  if (
+    idLower.includes('educator') ||
+    idLower.includes('ai-for-edu') ||
+    idLower.includes('ai_edu') ||
+    idLower.includes('bootcamp') ||
+    titleLower.includes('educator') ||
+    titleLower.includes('ai for edu') ||
+    titleLower.includes('bootcamp')
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Fetches all event registrations (for admin)
  */
 export async function getAllEventRegistrations(eventId?: string): Promise<EventRegistration[]> {
   const localList = getLocalRegistrations();
-  const aliases = eventId ? getCanonicalEventAliases(eventId) : null;
-  const hasFilter = Boolean(aliases && aliases.length > 0);
-  
-  const mergedMap = new Map<string, EventRegistration>();
+  const normalizedFilter = String(eventId || '').trim().toLowerCase();
+  const filterByAiEducators = Boolean(
+    normalizedFilter &&
+    normalizedFilter !== 'all' &&
+    normalizedFilter !== '*' &&
+    isAiForEducatorsEvent({ event_id: normalizedFilter })
+  );
+  const aliases = eventId && !filterByAiEducators ? getCanonicalEventAliases(eventId) : null;
+  const hasFilter = Boolean(
+    normalizedFilter && normalizedFilter !== 'all' && normalizedFilter !== '*'
+  );
 
-  // 1. Populate map with local storage items first
+  const matchesFilter = (item: Partial<EventRegistration>) => {
+    if (!hasFilter) return true;
+    if (filterByAiEducators) return isAiForEducatorsEvent(item);
+    return Boolean(aliases && aliases.includes(String(item.event_id || '')));
+  };
+
+  // Keep a full map of ALL known registrations so filtering never wipes other events from local cache
+  const fullMap = new Map<string, EventRegistration>();
   localList.forEach(item => {
-    if (!hasFilter || (aliases && aliases.includes(item.event_id))) {
-      mergedMap.set(item.id, item);
-    }
+    if (item && item.id) fullMap.set(item.id, item);
   });
 
-  // 2. Fetch directly from Supabase (Official Cloud Database)
+  // Fetch directly from Supabase (Official Cloud Database — source of truth across desktop & phone)
   try {
-    let query = supabase
+    const { data, error } = await supabase
       .from('event_registrations')
       .select('*')
       .order('created_at', { ascending: false });
-      
-    if (hasFilter && aliases && aliases.length > 0) {
-      query = query.in('event_id', aliases);
-    }
-    
-    const { data, error } = await query;
-    if (!error && data) {
+
+    if (error) {
+      console.error('Supabase fetch event_registrations error:', error);
+    } else if (Array.isArray(data)) {
       data.forEach((item: any) => {
         const itemRecord = item as EventRegistration;
         if (!itemRecord.registration_code) {
           itemRecord.registration_code = generateRegistrationCode();
         }
-        mergedMap.set(itemRecord.id, itemRecord);
+        fullMap.set(itemRecord.id, itemRecord);
       });
     }
   } catch (err) {
     console.warn('Supabase fetch event registrations notice:', err);
   }
 
-  const combined = Array.from(mergedMap.values()).sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  const allCombined = Array.from(fullMap.values()).sort(
+    (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
   );
-  
-  saveLocalRegistrations(combined);
-  return combined;
+
+  saveLocalRegistrations(allCombined);
+  return hasFilter ? allCombined.filter(matchesFilter) : allCombined;
 }
 
 export const getEventRegistrations = getAllEventRegistrations;
@@ -818,10 +849,27 @@ export async function updateRegistrationStatus(
   }
 ): Promise<EventRegistration | null> {
   const list = getLocalRegistrations();
-  const idx = list.findIndex(r => r.id === registrationId);
-  if (idx < 0) return null;
+  let idx = list.findIndex(r => r.id === registrationId);
+  let current: EventRegistration | null = idx >= 0 ? list[idx] : null;
 
-  const current = list[idx];
+  // Always allow updating a record fetched from Supabase even if localStorage on this device is empty
+  if (!current) {
+    try {
+      const { data } = await supabase
+        .from('event_registrations')
+        .select('*')
+        .eq('id', registrationId)
+        .maybeSingle();
+      if (data) {
+        current = data as EventRegistration;
+      }
+    } catch (err) {
+      console.warn('Supabase single registration lookup notice:', err);
+    }
+  }
+
+  if (!current) return null;
+
   const newPayment = updates.payment_status || current.payment_status;
   const newApproval = updates.approval_status || current.approval_status;
 
@@ -837,11 +885,15 @@ export async function updateRegistrationStatus(
     updated_at: new Date().toISOString()
   };
 
-  list[idx] = updated;
-  saveLocalRegistrations(list);
+  if (idx >= 0) {
+    list[idx] = updated;
+    saveLocalRegistrations(list);
+  } else {
+    saveLocalRegistrations([updated, ...list]);
+  }
 
   try {
-    await supabase.from('event_registrations').update({
+    const { error } = await supabase.from('event_registrations').update({
       payment_status: updated.payment_status,
       approval_status: updated.approval_status,
       certificate_unlocked: updated.certificate_unlocked,
@@ -851,6 +903,9 @@ export async function updateRegistrationStatus(
       approved_at: updated.approved_at,
       updated_at: updated.updated_at
     }).eq('id', registrationId);
+    if (error) {
+      console.error('Supabase update registration status error:', error);
+    }
   } catch (err) {
     console.warn('Supabase update registration status error:', err);
   }
@@ -1611,7 +1666,7 @@ export async function unlockEducatorCertificate(
 
   // Sync to database
   try {
-    await supabase
+    const { error } = await supabase
       .from('event_registrations')
       .update({
         certificate_unlocked: unlocked,
@@ -1622,6 +1677,9 @@ export async function unlockEducatorCertificate(
         updated_at: now
       })
       .eq('id', registrationId);
+    if (error) {
+      console.error('Supabase certificate unlock update error:', error);
+    }
   } catch (err) {
     console.warn('Could not sync certificate unlock to Supabase:', err);
   }
