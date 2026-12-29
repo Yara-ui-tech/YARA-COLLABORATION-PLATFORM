@@ -12,9 +12,9 @@ export default function PublicFooter() {
     userEmail === 'manongwasimbarashe394@gmail.com' ||
     userEmail === 'goyaracorp@gmail.com';
   return (
-    <footer className="bg-slate-950 text-slate-300 border-t border-slate-800/80 pt-14 pb-10">
+    <footer className="bg-[#101E48] text-blue-100/85 border-t border-white/10 pt-12 pb-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-slate-800/80">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-white/10">
           {/* Organization Identity */}
           <div className="md:col-span-7 space-y-4">
             <Link to="/" className="flex items-center gap-3">

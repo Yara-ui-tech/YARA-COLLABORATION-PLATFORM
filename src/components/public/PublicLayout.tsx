@@ -7,7 +7,7 @@ import { OfflineBanner } from '../OfflineBanner';
 
 export default function PublicLayout() {
   return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-blue-500 selection:text-white pb-16 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-[#F5F7FB] text-[#18243A] selection:bg-[#3475C8] selection:text-white pb-16 md:pb-0">
       <OfflineBanner />
       <PublicHeader />
       <main id="main-content" className="flex-1 w-full">
